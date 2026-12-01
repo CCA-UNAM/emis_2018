@@ -20,6 +20,10 @@ It can process all the country or a preselected area from:
 |   | |mexicali | Mexicali City, BC|
 |   | |colima | Colima state |
 ___
+## Grids
+![Mallas inventario de emisiones para modelación](MALLAS_INV_EMISIONES_para_MODELACION.jpeg)
+
+___
 ## Directories description
 
 - `01_datos` Information for each area containing the grid, surrogates for area emissions
