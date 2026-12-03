@@ -61,3 +61,6 @@ Sources/testsuite/atconfig
 Sources/testsuite/Makefile
 Sources/testsuite/Makefile.in
 .DS_Store
+
+# escenario: sin csv
+escenario/*.csv
