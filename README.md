@@ -36,6 +36,7 @@ a subdirectories
     - Mobile emissions: `agrega.F90, suma_carretera.F90 suma_vialidades.F90, movil_spatial.F90, movil_temp.F90, agg_m.F90` and` pm25_speci_m.F90`
     - Point emissions: `t_puntal.F90, agg_p.F90, pm25_speci_p.F90`
     - Storging the data in a netcdf:  `g_emis2.F90`
+    - Annual NetCDF files (`MEX_AREA`, `MEX_MOBILE`, `MEX_POINT`, 9 km grid) by CAMS category: `areaanual.F90` (Aanual), `movil_anual.F90` (Mannual) and `f_anual.F90` (Panual); they share `master_mod.F90` and `check.F90`
     - Modules for gas speciation, pm speciation and globa: `agg_mod.F90, e_pm25_mod.F90,  master_mod.F90`
 - `12_cmaq` CBMV mechanism for CMAQ model
 - `testsuite` code for testing subroutines and functions.
@@ -316,6 +317,41 @@ En este se crea el archivo de salida en formato netcdf con los archivos generado
       wrfchemi_d01_radm2_mexicali_2018-04-30_00:00:00
 
 
+
+---
+## Clasificación CAMS (17 categorías)
+
+Los programas anuales `Aanual/areaanual.F90`, `Mannual/movil_anual.F90` y `Panual/f_anual.F90` agrupan las emisiones SCC en 17 categorías CAMS y generan los archivos NetCDF anuales `MEX_AREA`, `MEX_MOBILE` y `MEX_POINT` en la malla de 9 km. Comparten `master_mod.F90` y `check.F90`.
+
+| Posición | Código CAMS | Descripción | Código IPCC (2019 GL, Vol. 1, Cap. 4) |
+|---|---|---|---|
+| 1 | `AGL` | Agriculture_livestock | 3A |
+| 2 | `AGS` | Agricultural_soils (without fires) | 3C |
+| 3 | `AWB` | Agricultural waste burning | 3C1 |
+| 4 | `COM` | Commercial buildings | 1A4a |
+| 5 | `TOT` | Total_emissions | 1A1 |
+| 6 | `FEF` | Fugitive_emissions_from_fuels | 1B2a |
+| 7 | `IND` | Industrial_process (Energy consumption of manufacture industry+ process) | 1A2 |
+| 8 | `NAT` | Natural emissions | 9999 |
+| 9 | `REF` | Refineries | 1A2 |
+| 10 | `RES` | Residential_commercial_and_other_combustion | 1A4 |
+| 11 | `SHP` | Navigation | 1A3d |
+| 12 | `SLV` | Solvents | 2D3 |
+| 13 | `SWD` | Solid_waste_and_waste_water | 4 |
+| 14 | `TNR` | Non-road_transportation | 1A4 |
+| 15 | `TRO` | Road_transportation | 1A3b |
+| 16 | `WFR` | Wildfires | 4A1b |
+| 17 | `ENE` | Power_generation | 1A1 |
+
+Las descripciones son las de la constante `cname_CAMS` de `master_mod.F90`, que se escriben como atributo de las variables NetCDF.
+
+**Cambios respecto a la clasificación de 16 categorías:**
+
+- `Mannual` ahora calcula `TOT`.
+- `Panual` escribe todas las categorías con emisión.
+- `ENE` pasa a la posición 17 en móviles y puntuales.
+- `TOT` pasa de la posición 10 a la 5 en puntuales.
+- Los atributos NetCDF cambian: `WRF` se renombra a `WFR` y el código IPCC de `TOT` pasa a 1A1 (en puntuales, antes `tot`).
 
 ---
 <a name="script"></a>
