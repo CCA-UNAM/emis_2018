@@ -51,11 +51,11 @@ character(len=10),allocatable::iscc(:)
 character (len=7) :: cvar(nsp)
 !> Initial date of the emissions period
 character (len=19) :: current_date
-data casn /'MEX_POINT_9km_2016_PM10.nc','MEX_POINT_9km_2016_PM25.nc',&
-'MEX_POINT_9km_2016_SO2.nc ','MEX_POINT_9km_2016_CO.nc  ',&
-'MEX_POINT_9km_2016_NOx.nc ','MEX_POINT_9km_2016_VOC.nc ',&
-'MEX_POINT_9km_2016_CO2.nc ','MEX_POINT_9km_2016_CH4.nc ',&
-'MEX_POINT_9km_2016_NH3.nc ','MEX_POINT_9km_2016_BC.nc  '/
+data casn /'MEX_POINT_9km_2018_PM10.nc','MEX_POINT_9km_2018_PM25.nc',&
+'MEX_POINT_9km_2018_SO2.nc ','MEX_POINT_9km_2018_CO.nc  ',&
+'MEX_POINT_9km_2018_NOx.nc ','MEX_POINT_9km_2018_VOC.nc ',&
+'MEX_POINT_9km_2018_CO2.nc ','MEX_POINT_9km_2018_CH4.nc ',&
+'MEX_POINT_9km_2018_NH3.nc ','MEX_POINT_9km_2018_BC.nc  '/
 data idCAMS/'AGL','AGS','AWB','COM','ENE','FEF','IND','NAT','REF',&
 'TOT','SHP','SLV','SWD','TNR','TRO','WFR'/
 data idIPCC/'3A ','3C  ','3C1 ','1A4a','1A1 ','1B2a','1A2 ','9999','1A2 ',&
@@ -325,7 +325,7 @@ if(trim(iscc(i)).eq.'40200820') emis(ict(i),jct(i),capa(i,1),j,12)= e_mis(i,j)+e
 if(trim(iscc(i)).eq.'40200861') emis(ict(i),jct(i),capa(i,1),j,12)= e_mis(i,j)+emis(ict(i),jct(i),capa(i,1),j,12)
 if(trim(iscc(i)).eq.'40200870') emis(ict(i),jct(i),capa(i,1),j,12)= e_mis(i,j)+emis(ict(i),jct(i),capa(i,1),j,12)
 if(trim(iscc(i)).eq.'40201403') emis(ict(i),jct(i),capa(i,1),j,12)= e_mis(i,j)+emis(ict(i),jct(i),capa(i,1),j,12)
-if(trim(iscc(i)).eq.'40201601') emis(ict(i),jct(i),capa(i,1),j,12)= e_mis(i,j)+emis(ict(i),jct(i),capa(i,1),j,12)
+if(trim(iscc(i)).eq.'40201801') emis(ict(i),jct(i),capa(i,1),j,12)= e_mis(i,j)+emis(ict(i),jct(i),capa(i,1),j,12)
 if(trim(iscc(i)).eq.'40202520') emis(ict(i),jct(i),capa(i,1),j,12)= e_mis(i,j)+emis(ict(i),jct(i),capa(i,1),j,12)
 if(trim(iscc(i)).eq.'40204240') emis(ict(i),jct(i),capa(i,1),j,12)= e_mis(i,j)+emis(ict(i),jct(i),capa(i,1),j,12)
 if(trim(iscc(i)).eq.'40204435') emis(ict(i),jct(i),capa(i,1),j,7)= e_mis(i,j)+emis(ict(i),jct(i),capa(i,1),j,7)
@@ -461,8 +461,8 @@ print *,"Point Emissions Annual saving"
     write(geospatial_bounds,100)"POLYGON ((",minval(xlon),minval(xlat),&
     &minval(xlon),maxval(xlat),maxval(xlon), maxval(xlat),maxval(xlon),minval(xlat),"))"
     write(ccdim,110) CDIM
-    call check( nf90_put_att(ncid, NF90_GLOBAL, "id","PE_2016_"//trim(ename(k))))
-    call check( nf90_put_att(ncid, NF90_GLOBAL, "title","Emissions from criteria pollutants and GHG for 2016"))
+    call check( nf90_put_att(ncid, NF90_GLOBAL, "id","PE_2018_"//trim(ename(k))))
+    call check( nf90_put_att(ncid, NF90_GLOBAL, "title","Emissions from criteria pollutants and GHG for 2018"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "geospatial_bounds",geospatial_bounds))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "geospatial_bounds_crs","EPSG:4326"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "geospatial_lon_resolution",ccdim))
@@ -481,8 +481,8 @@ print *,"Point Emissions Annual saving"
     call check( nf90_put_att(ncid, NF90_GLOBAL, "processing_level","Level 1"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_duration","P1Y"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_resolution","P1Y"))
-    call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_start","2016-01-01T06:00:00Z"))
-    call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_end","2017-01-01T05:00:00Z"))
+    call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_start","2018-01-01T06:00:00Z"))
+    call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_end","2019-01-01T05:00:00Z"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "license","Freely Distributed"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "naming_authority","atmosfera.unam.mx"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "publisher_name","Agustin Garcia"))
@@ -504,7 +504,7 @@ print *,"Point Emissions Annual saving"
     call check( nf90_put_att(ncid, NF90_GLOBAL, "acknowledgment","ICAyCC-UNAM"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "keywords_vocabulary","CF:NetCDF COARDS Climate and Forecast Standard Names"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "keywords","SO2,NOx,PM10,NH3,NOx,BC,CO,PM2.5"))
-    call check( nf90_put_att(ncid, NF90_GLOBAL, "summary","National emissions inventory for Mexico 2016 &
+    call check( nf90_put_att(ncid, NF90_GLOBAL, "summary","National emissions inventory for Mexico 2018 &
     produced by SEMARNAT it is converted by DiETE v2 to a model ready EI, this file only contains annual &
     emissions for point sources"))
     call check( nf90_put_att(ncid, NF90_GLOBAL, "program","PAPILA,ICAyCC"))
@@ -523,7 +523,7 @@ print *,"Point Emissions Annual saving"
     call check( nf90_put_att(ncid, NF90_GLOBAL, "history","Creation "//fecha))
     !  Define las variables
     call check( nf90_def_var(ncid, "time", NF90_CHAR, dimids2,id_unlimit ) )
-    call check( nf90_put_att(ncid, id_unlimit, "units", "years since 2016-01-01T06:00:00Z"))
+    call check( nf90_put_att(ncid, id_unlimit, "units", "years since 2018-01-01T06:00:00Z"))
     call check( nf90_put_att(ncid, id_unlimit, "long_name", "Format YYYY-MM-DDTHH:MN:SS"))
     call check( nf90_put_att(ncid, id_unlimit, "standard_name", "time"))
     call check( nf90_put_att(ncid, id_unlimit, "calendar", "standard"))
@@ -592,7 +592,7 @@ print *,"Point Emissions Annual saving"
     ! Poblacion
     call check( nf90_put_var(ncid, id_varpop,pob,start=(/1,1/)) )
     !Tiempo
-    call check( nf90_put_var(ncid, id_dim(1),"2016-01-01_06:00:00"))! one year output
+    call check( nf90_put_var(ncid, id_dim(1),"2018-01-01_06:00:00"))! one year output
    do l=5,13 !ncams  ! CAMS ids
     eft=0
     suma= 0

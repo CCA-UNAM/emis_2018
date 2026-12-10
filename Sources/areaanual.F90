@@ -397,7 +397,7 @@ call check( nf90_put_att(ncid, NF90_GLOBAL, "processing_level","Level 1"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_duration","P1Y"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_resolution","P1Y"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_start","2018-01-01T06:00:00Z"))
-call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_end","2017-01-01T05:00:00Z"))
+call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_end","2019-01-01T05:00:00Z"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "license","Freely Distributed"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "naming_authority","atmosfera.unam.mx"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "publisher_name","Agustin Garcia"))
@@ -524,7 +524,7 @@ call check( nf90_put_att(ncid, id_utmz, "coordinates", "lon lat" ) )
      suma=0.0
         do l=1,ncams
             suma(l)=suma(l)+emis(m,k,l)
-            eft(i,j,l)=eft(i,j,l)+emis(m,k,l)*3.17098E-05*SUPF1!conversion: kg s-1 m-2
+            eft(i,j,l)=eft(i,j,l)+emis(m,k,l)*3.17098E-11*SUPF1!conversion: g año-1 -> kg s-1 (1e-3/(365*86400)), per m2
         end do  !l
     end do !m
     do l=1,ncams

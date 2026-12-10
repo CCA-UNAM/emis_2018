@@ -46,7 +46,7 @@ real,allocatable :: emiM(:,:,:)   ;!> Emission by cel,file and hour (inorganic)
 character (len=10),dimension(nnscc,nf) ::iscc ;!> SCC codes from Temporal Profiles files
 character(len=10),dimension(v_type,1)::cscc
 !> Initial date of the emissions period
-character (len=19) :: current_date='2016-01-01_00:00:00';!> output file name
+character (len=19) :: current_date='2018-01-01_00:00:00';!> output file name
 character(len=14),dimension(nf) :: efile
 character(len=27),dimension(nf) :: casn  ;!> Categories in CAMS
 character(len=3),dimension(ncams) :: idCAMS;!> IPCC classification
@@ -62,12 +62,12 @@ character (len=40) :: titulo
               'M_PM10.csv',&
               'M_PM25.csv','M_VOC.csv'/
 
-data casn /'MEX_MOBILE_9km_2016_CO.nc  ','MEX_MOBILE_9km_2016_NH3.nc ',&
-           'MEX_MOBILE_9km_2016_NO2.nc ','MEX_MOBILE_9km_2016_NO.nc  ',&
-           'MEX_MOBILE_9km_2016_SO2.nc ','MEX_MOBILE_9km_2016_BC.nc  ',&
-           'MEX_MOBILE_9km_2016_CO2.nc ','MEX_MOBILE_9km_2016_CH4.nc ',&
-           'MEX_MOBILE_9km_2016_PM10.nc','MEX_MOBILE_9km_2016_PM25.nc',&
-           'MEX_MOBILE_9km_2016_VOC.nc '/
+data casn /'MEX_MOBILE_9km_2018_CO.nc  ','MEX_MOBILE_9km_2018_NH3.nc ',&
+           'MEX_MOBILE_9km_2018_NO2.nc ','MEX_MOBILE_9km_2018_NO.nc  ',&
+           'MEX_MOBILE_9km_2018_SO2.nc ','MEX_MOBILE_9km_2018_BC.nc  ',&
+           'MEX_MOBILE_9km_2018_CO2.nc ','MEX_MOBILE_9km_2018_CH4.nc ',&
+           'MEX_MOBILE_9km_2018_PM10.nc','MEX_MOBILE_9km_2018_PM25.nc',&
+           'MEX_MOBILE_9km_2018_VOC.nc '/
 data idCAMS/'AGL','AGS','AWB','COM','ENE','FEF','IND','NAT','REF',&
 'RES','SHP','SLV','SWD','TNR','TRO','WFR'/
 data idIPCC/'3A ','3C  ','3C1 ','1A4a','1A1 ','1B2a','1A2 ','9999','1A2 ',&
@@ -380,8 +380,8 @@ do k=1,nf
 write(geospatial_bounds,100)"POLYGON ((",minval(xlon),minval(xlat),&
 &minval(xlon),maxval(xlat),maxval(xlon), maxval(xlat),maxval(xlon),minval(xlat),"))"
 write(ccdim,110) CDIM
-call check( nf90_put_att(ncid, NF90_GLOBAL, "id","ME_2016_"//trim(ename(k))))
-call check( nf90_put_att(ncid, NF90_GLOBAL, "title","Emissions from criteria pollutants and GHG for 2016"))
+call check( nf90_put_att(ncid, NF90_GLOBAL, "id","ME_2018_"//trim(ename(k))))
+call check( nf90_put_att(ncid, NF90_GLOBAL, "title","Emissions from criteria pollutants and GHG for 2018"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "geospatial_bounds",geospatial_bounds))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "geospatial_bounds_crs","EPSG:4326"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "geospatial_lon_resolution",ccdim))
@@ -397,8 +397,8 @@ call check( nf90_put_att(ncid, NF90_GLOBAL, "grid_mapping_name","lambert_conform
 call check( nf90_put_att(ncid, NF90_GLOBAL, "processing_level","Level 1"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_duration","P1Y"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_resolution","P1Y"))
-call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_start","2016-01-01T06:00:00Z"))
-call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_end","2017-01-01T05:00:00Z"))
+call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_start","2018-01-01T06:00:00Z"))
+call check( nf90_put_att(ncid, NF90_GLOBAL, "time_coverage_end","2019-01-01T05:00:00Z"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "license","Freely Distributed"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "naming_authority","atmosfera.unam.mx"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "publisher_name","Agustin Garcia"))
@@ -420,7 +420,7 @@ call check( nf90_put_att(ncid, NF90_GLOBAL, "contributor_name","Agustin Garcia")
 call check( nf90_put_att(ncid, NF90_GLOBAL, "acknowledgment","ICAyCC-UNAM"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "keywords_vocabulary","CF:NetCDF COARDS Climate and Forecast Standard Names"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "keywords","SO2,NOx,PM10,NH3,NOx,BC,CO,PM2.5"))
-call check( nf90_put_att(ncid, NF90_GLOBAL, "summary","National emissions inventory for Mexico 2016 &
+call check( nf90_put_att(ncid, NF90_GLOBAL, "summary","National emissions inventory for Mexico 2018 &
 produced by SEMARNAT it is converted by DiETE v2 to a model ready EI, this file only contains annual &
 emissions for mobile sources"))
 call check( nf90_put_att(ncid, NF90_GLOBAL, "program","PAPILA,ICAyCC"))
@@ -439,7 +439,7 @@ call check( nf90_put_att(ncid, NF90_GLOBAL, "comment","Created with movil_anual.
 call check( nf90_put_att(ncid, NF90_GLOBAL, "history","Creation "//fecha))
 !  Define las variables
 call check( nf90_def_var(ncid, "time", NF90_CHAR, dimids2,id_unlimit ) )
-call check( nf90_put_att(ncid, id_unlimit, "units", "years since 2016-01-01T06:00:00Z"))
+call check( nf90_put_att(ncid, id_unlimit, "units", "years since 2018-01-01T06:00:00Z"))
 call check( nf90_put_att(ncid, id_unlimit, "long_name", "Format YYYY-MM-DDTHH:MN:SS"))
 call check( nf90_put_att(ncid, id_unlimit, "standard_name", "time"))
 call check( nf90_put_att(ncid, id_unlimit, "calendar", "standard"))
@@ -509,7 +509,7 @@ call check( nf90_put_att(ncid, id_utmz, "coordinates", "lon lat" ) )
     ! Poblacion
     call check( nf90_put_var(ncid, id_varpop,pob,start=(/1,1/)) )
     !Tiempo
-    call check( nf90_put_var(ncid, id_dim(1),"2016-01-01_06:00:00"))! one year output
+    call check( nf90_put_var(ncid, id_dim(1),"2018-01-01_06:00:00"))! one year output
 ! Busca el numero de columnas totales
     ncol=idcg(nx+1)-idcg(1)
 ! Busca columna y renglon del primer valor del dominio
@@ -525,7 +525,7 @@ call check( nf90_put_att(ncid, id_utmz, "coordinates", "lon lat" ) )
             i=pcol-col0
             !if(m.eq.1) print *,i,j
         !  Actualiza la posicion en i,j a partir de m
-            aguardar(i,j)=aguardar(i,j)+emis(m,l,k)*3.17098E-05*SUPF1!conversion: kg s-1 m-2
+            aguardar(i,j)=aguardar(i,j)+emis(m,l,k)*3.17098E-11*SUPF1!conversion: g año-1 -> kg s-1 (1e-3/(365*86400)), per m2
         end do
         varname="        "
         varname=trim(ename(k))//"_"//trim(idCAMS(l)) ! For TRO
