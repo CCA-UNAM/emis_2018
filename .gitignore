@@ -69,3 +69,9 @@ escenario/*.csv
 .ipynb_checkpoints/
 Sources/.deps/
 *.dirstamp
+
+# Pruebas de regresion
+test/salida/
+test/referencia/
+test/*.log
+test/_corre.sh
