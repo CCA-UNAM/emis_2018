@@ -32,6 +32,10 @@ endif
 # Additional files to be cleaned with 'make clean'
 CLEANFILES = *.o *.mod *~
 
+# Los programas con FCFLAGS propios recompilan los modulos comunes y
+# escriben los mismos .mod; se evita la compilacion en paralelo en este directorio.
+.NOTPARALLEL:
+
 # Area emissions spatial distribution and temporal
 ASpatial_exe_SOURCES = master_mod.F90 area_espacial.F90
 Atemporal_exe_SOURCES = master_mod.F90 atemporal.F90
@@ -44,14 +48,20 @@ MSpatial_exe_SOURCES  = sort_uniq.F90 movil_spatial.F90
 Mtemporal_exe_SOURCES = check.F90 master_mod.F90 movil_temp.F90
 # Point emissions temporal
 Puntual_exe_SOURCES   = master_mod.F90 t_puntal.F90
-# Gas Chemical speciation
-spa_exe_SOURCES = sort_uniq.F90 agg_mod.F90 master_mod.F90 agg_a.F90
-spm_exe_SOURCES = sort_uniq.F90 agg_mod.F90 master_mod.F90 agg_m.F90
-spp_exe_SOURCES = sort_uniq.F90 agg_mod.F90 master_mod.F90 agg_p.F90
-# Particle speciation
-spm25a_exe_SOURCES = sort_uniq.F90 e_pm25_mod.F90 master_mod.F90 pm25_speci_a.F90
-spm25m_exe_SOURCES = sort_uniq.F90 e_pm25_mod.F90 master_mod.F90 pm25_speci_m.F90
-spm25p_exe_SOURCES = sort_uniq.F90 e_pm25_mod.F90 master_mod.F90 pm25_speci_p.F90
+# Gas Chemical speciation (un solo fuente, agg.F90; ISOURCE 1 area, 2 moviles, 3 puntuales)
+spa_exe_SOURCES = sort_uniq.F90 agg_mod.F90 master_mod.F90 agg.F90
+spm_exe_SOURCES = sort_uniq.F90 agg_mod.F90 master_mod.F90 agg.F90
+spp_exe_SOURCES = sort_uniq.F90 agg_mod.F90 master_mod.F90 agg.F90
+spa_exe_FCFLAGS = $(AM_FCFLAGS) -DISOURCE=1
+spm_exe_FCFLAGS = $(AM_FCFLAGS) -DISOURCE=2
+spp_exe_FCFLAGS = $(AM_FCFLAGS) -DISOURCE=3
+# Particle speciation (un solo fuente, pm25_speci.F90)
+spm25a_exe_SOURCES = sort_uniq.F90 e_pm25_mod.F90 master_mod.F90 pm25_speci.F90
+spm25m_exe_SOURCES = sort_uniq.F90 e_pm25_mod.F90 master_mod.F90 pm25_speci.F90
+spm25p_exe_SOURCES = sort_uniq.F90 e_pm25_mod.F90 master_mod.F90 pm25_speci.F90
+spm25a_exe_FCFLAGS = $(AM_FCFLAGS) -DISOURCE=1
+spm25m_exe_FCFLAGS = $(AM_FCFLAGS) -DISOURCE=2
+spm25p_exe_FCFLAGS = $(AM_FCFLAGS) -DISOURCE=3
 # Storage
 emiss_exe_SOURCES = check.F90 master_mod.F90 g_emis2.F90
 
