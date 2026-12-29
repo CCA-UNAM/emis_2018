@@ -64,3 +64,8 @@ Sources/testsuite/Makefile.in
 
 # escenario: sin csv
 escenario/*.csv
+
+# Jupyter
+.ipynb_checkpoints/
+Sources/.deps/
+*.dirstamp
