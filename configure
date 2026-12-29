@@ -624,7 +624,6 @@ WITH_OMPI_TRUE
 OPENMP_FCFLAGS
 NC_FC
 NC_INC
-NC_CONFIG_C
 NETCDF_CONFIG
 NC_LIB
 NETCDF_INC
@@ -5217,6 +5216,18 @@ fi
 
         NETCDF_ROOT=`dirname $NETCDF_ROOT`   # Strip /ncdump
         NETCDF_ROOT=`dirname $NETCDF_ROOT`;  # Strip /bin
+        # ncdump may come from another installation (e.g. conda) without the
+        # Fortran interface: then use the prefix reported by nf-config.
+        if test ! -f "$NETCDF_ROOT/include/netcdf.mod"
+then :
+  nc_fprefix=`${NETCDF_CONFIG} --prefix 2>/dev/null`
+           if test -n "$nc_fprefix" && test -f "$nc_fprefix/include/netcdf.mod"
+then :
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: netcdf.mod not found under $NETCDF_ROOT; using the nf-config prefix $nc_fprefix" >&5
+printf "%s\n" "$as_me: netcdf.mod not found under $NETCDF_ROOT; using the nf-config prefix $nc_fprefix" >&6;}
+              NETCDF_ROOT=$nc_fprefix
+fi
+fi
     else
         NETCDF_CONFIG="${NETCDF_ROOT}/bin/nf-config"
         NC_FC="`${NETCDF_CONFIG} --fc` "
@@ -5302,54 +5313,19 @@ fi
 
 fi
 # In some layouts (Homebrew, Spack, modules) nf-config --flibs only reports the
-# netcdf-fortran directory and libnetcdf lives somewhere else. Add the library
-# directory of netcdf-c, as reported by nc-config, when it is not there yet.
-# Extract the first word of "nc-config", so it can be a program name with args.
-set dummy nc-config; ac_word=$2
-{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
-printf %s "checking for $ac_word... " >&6; }
-if test ${ac_cv_prog_NC_CONFIG_C+y}
+# netcdf-fortran directory and libnetcdf lives somewhere else. Ask the nc-config
+# that sits next to nf-config (same installation; not another one that happens
+# to come first in PATH, e.g. conda) for the netcdf-c library directory and add
+# it to NC_LIB when it is not there yet.
+NC_CONFIG_C=
+nc_fconfig=$(command -v "${NETCDF_CONFIG}" 2>/dev/null)
+if test -n "$nc_fconfig" && test -x "$(dirname "$nc_fconfig")/nc-config"
 then :
-  printf %s "(cached) " >&6
-else case e in #(
-  e) if test -n "$NC_CONFIG_C"; then
-  ac_cv_prog_NC_CONFIG_C="$NC_CONFIG_C" # Let the user override the test.
-else
-as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
-for as_dir in $PATH
-do
-  IFS=$as_save_IFS
-  case $as_dir in #(((
-    '') as_dir=./ ;;
-    */) ;;
-    *) as_dir=$as_dir/ ;;
-  esac
-    for ac_exec_ext in '' $ac_executable_extensions; do
-  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
-    ac_cv_prog_NC_CONFIG_C="nc-config"
-    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
-    break 2
-  fi
-done
-  done
-IFS=$as_save_IFS
-
-fi ;;
-esac
+  NC_CONFIG_C="$(dirname "$nc_fconfig")/nc-config"
 fi
-NC_CONFIG_C=$ac_cv_prog_NC_CONFIG_C
-if test -n "$NC_CONFIG_C"; then
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $NC_CONFIG_C" >&5
-printf "%s\n" "$NC_CONFIG_C" >&6; }
-else
-  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
-printf "%s\n" "no" >&6; }
-fi
-
-
 if test -n "$NC_CONFIG_C"
 then :
-  NC_CLIBDIR=`$NC_CONFIG_C --libdir 2>/dev/null`
+  NC_CLIBDIR=$($NC_CONFIG_C --libdir 2>/dev/null)
    if test -n "$NC_CLIBDIR" && test -d "$NC_CLIBDIR"
 then :
   case " $NC_LIB " in #(
