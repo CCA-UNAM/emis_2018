@@ -32,9 +32,9 @@ a subdirectories
     - `emis` with area, mobile and point emissions at municipality level.
     - `time` with temporal distribution files,
 - `Sources` source codes for processing the EI2018
-    - Area emissions: `area_espacial.F90`, `atemporal.F90`, `agg_a.F90`, `pm25_speci_a.F90`
-    - Mobile emissions: `agrega.F90, suma_carretera.F90 suma_vialidades.F90, movil_spatial.F90, movil_temp.F90, agg_m.F90` and` pm25_speci_m.F90`
-    - Point emissions: `t_puntal.F90, agg_p.F90, pm25_speci_p.F90`
+    - Area emissions: `area_espacial.F90`, `atemporal.F90`, `agg.F90`, `pm25_speci.F90` (compilados con `-DISOURCE=1`)
+    - Mobile emissions: `agrega.F90, suma_carretera.F90 suma_vialidades.F90, movil_spatial.F90, movil_temp.F90`, `agg.F90` and `pm25_speci.F90` (`-DISOURCE=2`)
+    - Point emissions: `t_puntal.F90`, `agg.F90`, `pm25_speci.F90` (`-DISOURCE=3`)
     - Storging the data in a netcdf:  `g_emis2.F90`
     - Modules for gas speciation, pm speciation and globa: `agg_mod.F90, e_pm25_mod.F90,  master_mod.F90`
 - `12_cmaq` CBMV mechanism for CMAQ model
@@ -48,7 +48,7 @@ No todos los programas los ejecuta `emis_2018.sh`. Antes de borrar o renombrar u
 
 | Proyecto | Programas / archivos | Ejecutable | Cómo se usa |
 |---|---|---|---|
-| Inventario horario para WRF-Chem (principal) | `area_espacial`, `atemporal`, `agrega`, `suma_carretera`, `suma_vialidades`, `movil_spatial`, `movil_temp`, `t_puntal`, `agg_a/m/p`, `pm25_speci_a/m/p`, `g_emis2` | `ASpatial`, `Atemporal`, `agrega`, `carr`, `vial`, `MSpatial`, `Mtemporal`, `Puntual`, `spa/spm/spp`, `spm25a/m/p`, `emiss` | `emis_2018.sh` (llama a `functions.sh`) |
+| Inventario horario para WRF-Chem (principal) | `area_espacial`, `atemporal`, `agrega`, `suma_carretera`, `suma_vialidades`, `movil_spatial`, `movil_temp`, `t_puntal`, `agg` y `pm25_speci` (uno por tipo de fuente con `-DISOURCE`), `g_emis2` | `ASpatial`, `Atemporal`, `agrega`, `carr`, `vial`, `MSpatial`, `Mtemporal`, `Puntual`, `spa/spm/spp`, `spm25a/m/p`, `emiss` | `emis_2018.sh` (llama a `functions.sh`) |
 | Emisiones anuales de GEI en NetCDF (serie 2008 a la fecha, junto con los otros repositorios de inventarios) | `areaanual`, `movil_anual`, `f_anual` | `Aanual`, `Mannual`, `Panual` | Se ejecutan por separado; no los llama `emis_2018.sh`. Ver [Emisiones anuales en NetCDF](#emisiones-anuales-en-netcdf-aanualexe-mannualexe-panualexe) |
 | Escenarios de control de emisiones en la ZM de Toluca (16 municipios de `escenario/municipio.txt`) | `escenario/modifica.sh` | — | Escala por factores las emisiones móviles y de área de esos municipios: escenario 1 (caso base ajustado) y escenario 2 (reducción de 15% a 21% sobre el 1). Escribe CSV modificados (`tol_*.csv`) en `escenario/` sin tocar los originales. `ANIO` elige el inventario (2018 por omisión). Los CSV se ponen a mano en lugar de los originales antes de correr el inventario. |
 | Modelo CHIMERE | `g_saprc_chimere` (SAPRC07) | `saprc_ch.exe` | **No está en `Sources/Makefile.am`**: se compila a mano con la línea de compilación de su encabezado. Ver [CHIMERE](#chimere) |
