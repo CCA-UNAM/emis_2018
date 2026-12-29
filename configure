@@ -624,6 +624,7 @@ WITH_OMPI_TRUE
 OPENMP_FCFLAGS
 NC_FC
 NC_INC
+NC_CONFIG_C
 NETCDF_CONFIG
 NC_LIB
 NETCDF_INC
@@ -5299,6 +5300,67 @@ printf "%s\n" "no" >&6; }
 esac
 fi
 
+fi
+# In some layouts (Homebrew, Spack, modules) nf-config --flibs only reports the
+# netcdf-fortran directory and libnetcdf lives somewhere else. Add the library
+# directory of netcdf-c, as reported by nc-config, when it is not there yet.
+# Extract the first word of "nc-config", so it can be a program name with args.
+set dummy nc-config; ac_word=$2
+{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for $ac_word" >&5
+printf %s "checking for $ac_word... " >&6; }
+if test ${ac_cv_prog_NC_CONFIG_C+y}
+then :
+  printf %s "(cached) " >&6
+else case e in #(
+  e) if test -n "$NC_CONFIG_C"; then
+  ac_cv_prog_NC_CONFIG_C="$NC_CONFIG_C" # Let the user override the test.
+else
+as_save_IFS=$IFS; IFS=$PATH_SEPARATOR
+for as_dir in $PATH
+do
+  IFS=$as_save_IFS
+  case $as_dir in #(((
+    '') as_dir=./ ;;
+    */) ;;
+    *) as_dir=$as_dir/ ;;
+  esac
+    for ac_exec_ext in '' $ac_executable_extensions; do
+  if as_fn_executable_p "$as_dir$ac_word$ac_exec_ext"; then
+    ac_cv_prog_NC_CONFIG_C="nc-config"
+    printf "%s\n" "$as_me:${as_lineno-$LINENO}: found $as_dir$ac_word$ac_exec_ext" >&5
+    break 2
+  fi
+done
+  done
+IFS=$as_save_IFS
+
+fi ;;
+esac
+fi
+NC_CONFIG_C=$ac_cv_prog_NC_CONFIG_C
+if test -n "$NC_CONFIG_C"; then
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $NC_CONFIG_C" >&5
+printf "%s\n" "$NC_CONFIG_C" >&6; }
+else
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+printf "%s\n" "no" >&6; }
+fi
+
+
+if test -n "$NC_CONFIG_C"
+then :
+  NC_CLIBDIR=`$NC_CONFIG_C --libdir 2>/dev/null`
+   if test -n "$NC_CLIBDIR" && test -d "$NC_CLIBDIR"
+then :
+  case " $NC_LIB " in #(
+  *" -L$NC_CLIBDIR "*) :
+     ;; #(
+  *) :
+    NC_LIB="-L$NC_CLIBDIR $NC_LIB"
+         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: adding netcdf-c library directory: -L$NC_CLIBDIR" >&5
+printf "%s\n" "$as_me: adding netcdf-c library directory: -L$NC_CLIBDIR" >&6;} ;;
+esac
+fi
 fi
 #
 # NC_INC and NC_LIB contain the flags for compilation and linking and are

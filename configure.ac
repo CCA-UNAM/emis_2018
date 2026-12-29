@@ -91,6 +91,17 @@ AS_IF([test -n $NC_LIB ],[AC_MSG_CHECKING([for -lnetcdff]);
       [NC_LIB="$NC_LIB -lnetcdf";AC_MSG_RESULT([no])
    ])
 ])
+# In some layouts (Homebrew, Spack, modules) nf-config --flibs only reports the
+# netcdf-fortran directory and libnetcdf lives somewhere else. Add the library
+# directory of netcdf-c, as reported by nc-config, when it is not there yet.
+AC_CHECK_PROG([NC_CONFIG_C],[nc-config],[nc-config])
+AS_IF([test -n "$NC_CONFIG_C"],
+  [NC_CLIBDIR=`$NC_CONFIG_C --libdir 2>/dev/null`
+   AS_IF([test -n "$NC_CLIBDIR" && test -d "$NC_CLIBDIR"],
+     [AS_CASE([" $NC_LIB "],
+        [*" -L$NC_CLIBDIR "*],[],
+        [NC_LIB="-L$NC_CLIBDIR $NC_LIB"
+         AC_MSG_NOTICE([adding netcdf-c library directory: -L$NC_CLIBDIR])])])])
 #
 # NC_INC and NC_LIB contain the flags for compilation and linking and are
 # exported to Makefiles
