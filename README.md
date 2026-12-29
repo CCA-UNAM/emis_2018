@@ -42,6 +42,21 @@ a subdirectories
 - `inventario` output subdirectory
 
 ___
+## Programas y proyectos que los usan
+
+No todos los programas los ejecuta `emis_2018.sh`. Antes de borrar o renombrar un programa, revise esta tabla.
+
+| Proyecto | Programas / archivos | Ejecutable | Cómo se usa |
+|---|---|---|---|
+| Inventario horario para WRF-Chem (principal) | `area_espacial`, `atemporal`, `agrega`, `suma_carretera`, `suma_vialidades`, `movil_spatial`, `movil_temp`, `t_puntal`, `agg_a/m/p`, `pm25_speci_a/m/p`, `g_emis2` | `ASpatial`, `Atemporal`, `agrega`, `carr`, `vial`, `MSpatial`, `Mtemporal`, `Puntual`, `spa/spm/spp`, `spm25a/m/p`, `emiss` | `emis_2018.sh` (llama a `functions.sh`) |
+| Emisiones anuales de GEI en NetCDF (serie 2008 a la fecha, junto con los otros repositorios de inventarios) | `areaanual`, `movil_anual`, `f_anual` | `Aanual`, `Mannual`, `Panual` | Se ejecutan por separado; no los llama `emis_2018.sh`. Ver [Emisiones anuales en NetCDF](#emisiones-anuales-en-netcdf-aanualexe-mannualexe-panualexe) |
+| Escenarios de control de emisiones (impacto en la calidad del aire) | `escenario/modifica.sh`, `escenario/municipio.txt` | — | Modifica las emisiones por municipio antes de correr el inventario |
+| Modelo CHIMERE | `g_saprc_chimere` (SAPRC07), `g_radm_2016nh` (RADM2) | `saprc_ch.exe`, `radm2h.exe` | **No están en `Sources/Makefile.am`**: se compilan a mano con la línea de compilación de su encabezado. Ver [CHIMERE](#chimere) |
+| Utilerías de verificación | `util/suma_*.sh`, `util/*.awk` | — | Suman emisiones por contaminante para revisar totales |
+| Pruebas | `Sources/testsuite/`, `test/regresion.sh` | `test1`–`test3` | `make check` y prueba de regresión de la salida `wrfchemi` (ver `test/README.md`) |
+
+Los módulos `master_mod`, `agg_mod`, `e_pm25_mod`, `mobile_mod`, `check` y `sort_uniq` son compartidos: un cambio en ellos puede afectar a varios proyectos.
+
 ## Instalation 
 1. run `configure`
 2. then `make`
