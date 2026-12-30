@@ -1,4 +1,4 @@
-!>  @brief For programs agg_a.F90 agg_m.F90 and agg_p.F90. VOC emisions speciation
+!>  @brief For program agg.F90 (built as spa, spm and spp with -DISOURCE=1, 2 and 3). VOC emisions speciation
 !>   @author  Jose Agustin Garcia Reynoso
 !>   @date  04/26/2021
 !>   @version  3.0

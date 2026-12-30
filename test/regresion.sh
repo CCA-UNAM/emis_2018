@@ -2,12 +2,17 @@
 #
 #: Title       : test/regresion.sh
 #: Author      : "Jose Agustin Garcia Reynoso" <agustin@atmosfera.unam.mx>
-#: Description : Prueba de regresion: corre emis_2018.sh en un dominio chico
-#:               y compara los wrfchemi contra una salida de referencia.
-#: Uso         : test/regresion.sh --genera   # crea/actualiza la referencia
-#:               test/regresion.sh            # compara contra la referencia
+#: Version     : 1.1  29/12/2026 Revisa herramientas, enlaces de chem/ y STOP en los logs;
+#:                                distingue diferencias (1) de errores (2); md5 en macOS;
+#:                                nccmp -T en porcentaje; detecta archivos extra
+#: Description : Prueba de regresion: corre emis_2018.sh en un dominio y compara
+#:               los wrfchemi contra una salida de referencia.
+#: Uso         : bash test/regresion.sh --genera   # crea/actualiza la referencia
+#:               bash test/regresion.sh            # compara contra la referencia
 #: Variables   : DOMINIO (colima), MECANISMOS ("radm2 saprc07"),
 #:               MES (10), DIA (31), TOL (1e-6, tolerancia relativa)
+#: Salida      : 0 todo igual | 1 hay diferencias | 2 error (herramientas, enlaces,
+#:               compilacion, corrida o referencia ausente)
 set -euo pipefail
 
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
@@ -21,62 +26,133 @@ NUEVO="$RAIZ/test/salida/$DOMINIO"
 MODO=compara
 [ "${1:-}" = "--genera" ] && MODO=genera
 
+error() { echo "ERROR: $*" >&2; exit 2; }
+
 cd "$RAIZ"
+
+# ---------- Comprobaciones previas: fallan rapido y con un mensaje claro ----------
+[ -n "$DOMINIO" ] || error "DOMINIO esta vacio"
+[ -f Makefile ] || error "no hay Makefile: ejecute primero ./configure"
+
+# Los enlaces 01_datos/chem/namelist.* deben resolver (un enlace roto hace que
+# emiss.exe termine con STOP, que sale con codigo 0 y pasa inadvertido).
+for f in 01_datos/chem/namelist.*; do
+  [ -e "$f" ] || error "enlace roto o ausente: $f -> $(readlink "$f" 2>/dev/null || echo '?')
+       Corrijalo, por ejemplo: ln -sf namelist.radm_1 01_datos/chem/namelist.radm"
+done
+
+COMPARADOR=
+if [ "$MODO" = compara ]; then
+  [ -d "$REF" ] || error "no hay referencia en test/referencia/$DOMINIO. Ejecute: bash test/regresion.sh --genera"
+  if command -v nccmp >/dev/null 2>&1; then
+    COMPARADOR=nccmp
+  elif python3 -c "import netCDF4, numpy" >/dev/null 2>&1; then
+    COMPARADOR=python
+  else
+    error "no hay nccmp ni un python3 con netCDF4 y numpy (python3 = $(command -v python3 || echo 'no encontrado')).
+       Active un entorno que los tenga (por ejemplo: conda activate curso) o ejecute:
+       python3 -m pip install netCDF4 numpy"
+  fi
+  echo "== Comparador: $COMPARADOR"
+  # nccmp -T es tolerancia relativa en PORCENTAJE; TOL es una fraccion (como en compara_nc.py)
+  TOL_PCT=$(awk -v t="$TOL" 'BEGIN{printf "%.12g", t*100}')
+fi
+
+# ---------- Compilacion ----------
 echo "== Compilando"
 make -s > test/make.log 2>&1 && make -s install >> test/make.log 2>&1 \
-  || { echo "ERROR al compilar, ver test/make.log"; exit 2; }
+  || error "fallo la compilacion, ver test/make.log"
 
+# ---------- Corridas ----------
+DIA2=$(printf "%02d" $((10#$DIA)))
 rm -rf "$NUEVO"; mkdir -p "$NUEVO"
 for MECHA in $MECANISMOS; do
   echo "== Ejecutando $DOMINIO / $MECHA / 2018-$MES-$DIA"
   # Copia de emis_2018.sh con los parametros de la prueba
   sed -e "s/^dominio=.*/dominio=$DOMINIO/" \
       -e "s/^MECHA=.*/MECHA=$MECHA/" \
-      -e "s/^mes=.*/mes=$MES/" \
-      -e "s/^dia=.*/dia=$DIA/" \
-      -e "s/^dia2=.*/dia2=$DIA/" \
+      -e "s/^mes=[0-9].*/mes=$MES/" \
+      -e "s/^dia=[0-9].*/dia=$DIA/" \
+      -e "s/^dia2=[0-9].*/dia2=$DIA/" \
       -e "s/^HacerArea=.*/HacerArea=1/" \
       emis_2018.sh > test/_corre.sh
   rm -rf "inventario/$DOMINIO"
   bash test/_corre.sh > "test/corrida_${MECHA}.log" 2>&1 \
-    || { echo "ERROR en la corrida, ver test/corrida_${MECHA}.log"; exit 2; }
+    || error "la corrida fallo, ver test/corrida_${MECHA}.log"
+
+  # STOP con texto sale con codigo 0: se buscan en los logs de esta corrida
+  if [ -d "tmp$DOMINIO" ]; then
+    STOPS=$(find "tmp$DOMINIO" -maxdepth 1 -name '*.log' -newer test/_corre.sh \
+              -exec grep -HE '^ *STOP' {} + 2>/dev/null || true)
+    if [ -n "$STOPS" ]; then
+      echo "ERROR: un programa termino con STOP:" >&2
+      echo "$STOPS" >&2
+      exit 2
+    fi
+  fi
+
+  if ! ls "inventario/$DOMINIO"/wrfchemi* >/dev/null 2>&1; then
+    echo "ERROR: la corrida no genero wrfchemi en inventario/$DOMINIO" >&2
+    LOG="tmp$DOMINIO/${MECHA}_${DIA2}.log"
+    if [ -f "$LOG" ]; then echo "--- ultimas lineas de $LOG:" >&2; tail -15 "$LOG" >&2; fi
+    exit 2
+  fi
   mkdir -p "$NUEVO/$MECHA"
   mv inventario/"$DOMINIO"/wrfchemi* "$NUEVO/$MECHA/"
 done
 rm -f test/_corre.sh
 
-if [ $MODO = genera ]; then
+# ---------- Referencia ----------
+if [ "$MODO" = genera ]; then
   rm -rf "$REF"; mkdir -p "$(dirname "$REF")"
   cp -r "$NUEVO" "$REF"
-  ( cd "$REF" && find . -type f -exec md5sum {} + | sort -k2 > MD5SUMS )
+  if command -v md5sum >/dev/null 2>&1; then
+    ( cd "$REF" && find . -type f ! -name MD5SUMS -exec md5sum {} + | sort -k2 > MD5SUMS )
+  elif command -v md5 >/dev/null 2>&1; then   # macOS: md5 -r usa un espacio; md5sum, dos
+    ( cd "$REF" && find . -type f ! -name MD5SUMS -exec md5 -r {} + | sed 's/^\([0-9a-f]*\) /\1  /' | sort -k2 > MD5SUMS )
+  else
+    echo "aviso: no hay md5sum ni md5; no se crea MD5SUMS"
+  fi
   echo "== Referencia guardada en test/referencia/$DOMINIO"
   exit 0
 fi
 
-[ -d "$REF" ] || { echo "No hay referencia. Ejecute: test/regresion.sh --genera"; exit 2; }
-
+# ---------- Comparacion ----------
 compara() {  # $1 referencia  $2 nuevo
-  if command -v nccmp >/dev/null; then
-    # -d datos, -m metadatos, -T tolerancia relativa; se ignoran atributos de fecha de creacion
-    nccmp -d -m -f -T "$TOL" -x Times "$1" "$2"
+  if [ "$COMPARADOR" = nccmp ]; then
+    # -d datos, -m metadatos, -T tolerancia relativa en porcentaje; se ignora Times
+    nccmp -d -m -f -T "$TOL_PCT" -x Times "$1" "$2"
   else
     python3 "$RAIZ/test/compara_nc.py" "$1" "$2" "$TOL"
   fi
 }
 
-FALLOS=0; TOTAL=0
+DIF=0; ERR=0; EXTRA=0; TOTAL=0
 while IFS= read -r ref; do
   rel=${ref#"$REF"/}; TOTAL=$((TOTAL+1))
   if [ ! -f "$NUEVO/$rel" ]; then
-    echo "FALTA   $rel"; FALLOS=$((FALLOS+1)); continue
+    echo "FALTA   $rel"; DIF=$((DIF+1)); continue
   fi
-  if compara "$ref" "$NUEVO/$rel" > "$NUEVO/${rel//\//_}.diff" 2>&1; then
-    echo "OK      $rel"
-  else
-    echo "DIFIERE $rel  (ver test/salida/$DOMINIO/${rel//\//_}.diff)"
-    FALLOS=$((FALLOS+1))
-  fi
+  salida="$NUEVO/${rel//\//_}.diff"
+  rc=0
+  compara "$ref" "$NUEVO/$rel" > "$salida" 2>&1 || rc=$?
+  case $rc in
+    0) echo "OK      $rel" ;;
+    1) echo "DIFIERE $rel  (ver test/salida/$DOMINIO/$(basename "$salida"))"; DIF=$((DIF+1)) ;;
+    *) echo "ERROR   $rel  el comparador fallo con codigo $rc (ver test/salida/$DOMINIO/$(basename "$salida"))"
+       ERR=$((ERR+1)) ;;
+  esac
 done < <(find "$REF" -type f -name 'wrfchemi*' | sort)
 
-echo "== $((TOTAL-FALLOS))/$TOTAL archivos iguales (tolerancia $TOL)"
-[ $FALLOS -eq 0 ]
+# archivos que hay en la salida nueva y no en la referencia
+while IFS= read -r nuevo; do
+  rel=${nuevo#"$NUEVO"/}
+  if [ ! -f "$REF/$rel" ]; then
+    echo "EXTRA   $rel  (no esta en la referencia)"; EXTRA=$((EXTRA+1))
+  fi
+done < <(find "$NUEVO" -type f -name 'wrfchemi*' | sort)
+
+[ "$TOTAL" -gt 0 ] || error "la referencia test/referencia/$DOMINIO no contiene archivos wrfchemi"
+echo "== $((TOTAL-DIF-ERR))/$TOTAL archivos iguales (tolerancia $TOL)"
+[ "$ERR" -eq 0 ] || exit 2
+[ "$DIF" -eq 0 ] && [ "$EXTRA" -eq 0 ]

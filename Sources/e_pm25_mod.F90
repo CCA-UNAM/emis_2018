@@ -1,4 +1,4 @@
-!>  @brief For programs pm25_speci_a.F90, pm25_speci_m.F90 and pm25_speci_p.F90. PM2.5  emisions speciation
+!>  @brief For program pm25_speci.F90 (built as spm25a, spm25m and spm25p with -DISOURCE=1, 2 and 3). PM2.5  emisions speciation
 !>   @author  Jose Agustin Garcia Reynoso
 !>   @date  04/26/2021
 !>   @version  3.0
