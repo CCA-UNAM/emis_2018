@@ -3,7 +3,8 @@
 #: Title       : test/regresion.sh
 #: Author      : "Jose Agustin Garcia Reynoso" <agustin@atmosfera.unam.mx>
 #: Version     : 1.1  29/12/2026 Revisa herramientas, enlaces de chem/ y STOP en los logs;
-#:                                distingue diferencias (1) de errores (2); md5 en macOS
+#:                                distingue diferencias (1) de errores (2); md5 en macOS;
+#:                                nccmp -T en porcentaje; detecta archivos extra
 #: Description : Prueba de regresion: corre emis_2018.sh en un dominio y compara
 #:               los wrfchemi contra una salida de referencia.
 #: Uso         : bash test/regresion.sh --genera   # crea/actualiza la referencia
@@ -53,6 +54,8 @@ if [ "$MODO" = compara ]; then
        python3 -m pip install netCDF4 numpy"
   fi
   echo "== Comparador: $COMPARADOR"
+  # nccmp -T es tolerancia relativa en PORCENTAJE; TOL es una fraccion (como en compara_nc.py)
+  TOL_PCT=$(awk -v t="$TOL" 'BEGIN{printf "%.12g", t*100}')
 fi
 
 # ---------- Compilacion ----------
@@ -68,9 +71,9 @@ for MECHA in $MECANISMOS; do
   # Copia de emis_2018.sh con los parametros de la prueba
   sed -e "s/^dominio=.*/dominio=$DOMINIO/" \
       -e "s/^MECHA=.*/MECHA=$MECHA/" \
-      -e "s/^mes=.*/mes=$MES/" \
-      -e "s/^dia=.*/dia=$DIA/" \
-      -e "s/^dia2=.*/dia2=$DIA/" \
+      -e "s/^mes=[0-9].*/mes=$MES/" \
+      -e "s/^dia=[0-9].*/dia=$DIA/" \
+      -e "s/^dia2=[0-9].*/dia2=$DIA/" \
       -e "s/^HacerArea=.*/HacerArea=1/" \
       emis_2018.sh > test/_corre.sh
   rm -rf "inventario/$DOMINIO"
@@ -103,12 +106,12 @@ rm -f test/_corre.sh
 if [ "$MODO" = genera ]; then
   rm -rf "$REF"; mkdir -p "$(dirname "$REF")"
   cp -r "$NUEVO" "$REF"
-  if command -v md5sum >/dev/null 2>&1; then MD5=md5sum
-  elif command -v md5 >/dev/null 2>&1; then MD5="md5 -r"
-  else MD5=""; echo "aviso: no hay md5sum ni md5; no se crea MD5SUMS"
-  fi
-  if [ -n "$MD5" ]; then
-    ( cd "$REF" && find . -type f ! -name MD5SUMS -exec $MD5 {} + | sort -k2 > MD5SUMS )
+  if command -v md5sum >/dev/null 2>&1; then
+    ( cd "$REF" && find . -type f ! -name MD5SUMS -exec md5sum {} + | sort -k2 > MD5SUMS )
+  elif command -v md5 >/dev/null 2>&1; then   # macOS: md5 -r usa un espacio; md5sum, dos
+    ( cd "$REF" && find . -type f ! -name MD5SUMS -exec md5 -r {} + | sed 's/^\([0-9a-f]*\) /\1  /' | sort -k2 > MD5SUMS )
+  else
+    echo "aviso: no hay md5sum ni md5; no se crea MD5SUMS"
   fi
   echo "== Referencia guardada en test/referencia/$DOMINIO"
   exit 0
@@ -117,14 +120,14 @@ fi
 # ---------- Comparacion ----------
 compara() {  # $1 referencia  $2 nuevo
   if [ "$COMPARADOR" = nccmp ]; then
-    # -d datos, -m metadatos, -T tolerancia relativa; se ignora Times
-    nccmp -d -m -f -T "$TOL" -x Times "$1" "$2"
+    # -d datos, -m metadatos, -T tolerancia relativa en porcentaje; se ignora Times
+    nccmp -d -m -f -T "$TOL_PCT" -x Times "$1" "$2"
   else
     python3 "$RAIZ/test/compara_nc.py" "$1" "$2" "$TOL"
   fi
 }
 
-DIF=0; ERR=0; TOTAL=0
+DIF=0; ERR=0; EXTRA=0; TOTAL=0
 while IFS= read -r ref; do
   rel=${ref#"$REF"/}; TOTAL=$((TOTAL+1))
   if [ ! -f "$NUEVO/$rel" ]; then
@@ -141,7 +144,15 @@ while IFS= read -r ref; do
   esac
 done < <(find "$REF" -type f -name 'wrfchemi*' | sort)
 
+# archivos que hay en la salida nueva y no en la referencia
+while IFS= read -r nuevo; do
+  rel=${nuevo#"$NUEVO"/}
+  if [ ! -f "$REF/$rel" ]; then
+    echo "EXTRA   $rel  (no esta en la referencia)"; EXTRA=$((EXTRA+1))
+  fi
+done < <(find "$NUEVO" -type f -name 'wrfchemi*' | sort)
+
 [ "$TOTAL" -gt 0 ] || error "la referencia test/referencia/$DOMINIO no contiene archivos wrfchemi"
 echo "== $((TOTAL-DIF-ERR))/$TOTAL archivos iguales (tolerancia $TOL)"
 [ "$ERR" -eq 0 ] || exit 2
-[ "$DIF" -eq 0 ]
+[ "$DIF" -eq 0 ] && [ "$EXTRA" -eq 0 ]

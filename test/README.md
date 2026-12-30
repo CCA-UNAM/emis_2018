@@ -19,7 +19,11 @@ Se cambian con variables de entorno, p. ej. `DOMINIO=monterrey bash test/regresi
 
 ## Que revisa
 - Compara con `nccmp` si esta instalado; si no, con `test/compara_nc.py`.
-- Tolerancia relativa `TOL=1e-6`. En las fases de limpieza la salida debe ser identica.
+- Tolerancia relativa `TOL=1e-6` (una fraccion). Con `nccmp` el script la convierte a porcentaje, que es lo que
+  espera su opcion `-T`. En las fases de limpieza la salida debe ser identica.
+- Un NaN en una posicion y un numero en la otra cuenta como diferencia; un archivo `wrfchemi` que esta en la salida
+  nueva y no en la referencia se informa como `EXTRA` y tambien hace fallar la prueba.
+- Cada corrida borra `inventario/<dominio>` y `test/salida/<dominio>`: no la use sobre un dominio cuya salida quiera conservar.
 - Si un programa termina con `STOP` (sale con codigo 0 y pasaria inadvertido) o la corrida no genera
   `wrfchemi`, se detiene con un error y muestra el log.
 
