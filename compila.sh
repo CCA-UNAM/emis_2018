@@ -7,6 +7,11 @@
 #: Description : Compila los programas que se requieren para hacer la conversion
 #: Options     : None
 #
+#  OBSOLETO: este script es de la estructura anterior (directorios 04_temis, 08_spec, ...)
+#  y se conserva solo como referencia. Hoy se compila con:
+#      ./configure && make && make install        (ver README.md)
+#  1.2 29/12/2026: nombres agg.F90 y pm25_speci.F90 (el tipo de fuente se fija con -DISOURCE=1/2/3)
+#
 export ProcessDir=$PWD
 echo $ProcessDir
 #
@@ -67,13 +72,13 @@ cd ../06_temisM
 cd ../07_puntual
     ifort -O3 -axAVX  t_puntal.F90 -o Puntual.exe &
 cd ../08_spec
-    ifort -O2 -axAVX  agg_a.f90 -o spa.exe
-    ifort -O2 -axAVX  agg_m.f90 -o spm.exe
-    ifort -O2 -axAVX  agg_p.f90 -o spp.exe &
+    ifort -O2 -axAVX -fpp -DISOURCE=1 agg.F90 -o spa.exe
+    ifort -O2 -axAVX -fpp -DISOURCE=2 agg.F90 -o spm.exe
+    ifort -O2 -axAVX -fpp -DISOURCE=3 agg.F90 -o spp.exe &
 cd ../09_pm25spec
-ifort -O2 -axAVX  pm25_speci_a.F90 -o spm25a.exe &
-ifort -O2 -axAVX  pm25_speci_m.F90 -o spm25m.exe &
-ifort -O2 -axAVX  pm25_speci_p.F90 -o spm25p.exe &
+ifort -O2 -axAVX -fpp -DISOURCE=1 pm25_speci.F90 -o spm25a.exe &
+ifort -O2 -axAVX -fpp -DISOURCE=2 pm25_speci.F90 -o spm25m.exe &
+ifort -O2 -axAVX -fpp -DISOURCE=3 pm25_speci.F90 -o spm25p.exe &
 cd ../10_storage/
 #ifort -O2 -axAVX -lnetcdff -L$NETCDF/lib -I$NETCDF/include g_emiss.F90 -o emiss.exe 
 gfortran -O2 -L$NETCDF/lib -I$NETCDF/include g_emiss.F90 -o emiss.exe
