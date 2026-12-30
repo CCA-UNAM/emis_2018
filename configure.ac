@@ -91,11 +91,16 @@ AS_IF([ test -z "{$NC_INC}"],[NC_INC=-I$NETCDF_INC])
 AC_MSG_CHECKING([for netCDF library directory])
 AS_IF([test "X$NC_LIB" = "X"],[NC_LIB=$NETCDF_ROOT/lib])
 AC_MSG_RESULT([$NC_LIB])
-AS_IF([test ! -d $NETCDF_ROOT/lib ],[AC_MSG_ERROR([No such directory: $NC_LIB])])
-AS_IF([test -n $NC_LIB ],[AC_MSG_CHECKING([for -lnetcdff]);
-    AS_IF([test -f $NETCDF_ROOT/lib/libnetcdff.a],
-      [NC_LIB="$NC_LIB -lnetcdff -lnetcdf";AC_MSG_RESULT([yes])],
-      [NC_LIB="$NC_LIB -lnetcdf";AC_MSG_RESULT([no])
+AS_IF([test ! -d "$NETCDF_ROOT/lib" ],[AC_MSG_ERROR([No such directory: $NC_LIB])])
+# Append -lnetcdff / -lnetcdf only when nf-config did not already report them
+# (NC_LIB has several words, so it must be quoted in the tests).
+AS_IF([test -n "$NC_LIB"],[AC_MSG_CHECKING([for -lnetcdff]);
+    AS_IF([test -f "$NETCDF_ROOT/lib/libnetcdff.a"],
+      [AS_CASE([" $NC_LIB "],[*" -lnetcdff "*],[],[NC_LIB="$NC_LIB -lnetcdff"])
+       AS_CASE([" $NC_LIB "],[*" -lnetcdf "*],[],[NC_LIB="$NC_LIB -lnetcdf"])
+       AC_MSG_RESULT([yes])],
+      [AS_CASE([" $NC_LIB "],[*" -lnetcdf "*],[],[NC_LIB="$NC_LIB -lnetcdf"])
+       AC_MSG_RESULT([no])
    ])
 ])
 # In some layouts (Homebrew, Spack, modules) nf-config --flibs only reports the
