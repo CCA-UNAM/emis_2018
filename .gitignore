@@ -75,3 +75,4 @@ test/salida/
 test/referencia/
 test/*.log
 test/_corre.sh
+test/respaldo/

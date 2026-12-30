@@ -2,36 +2,52 @@
 #
 #: Title       : test/regresion.sh
 #: Author      : "Jose Agustin Garcia Reynoso" <agustin@atmosfera.unam.mx>
-#: Version     : 1.1  29/12/2026 Revisa herramientas, enlaces de chem/ y STOP en los logs;
+#: Version     : 1.4  29/12/2026 Mueve a test/respaldo/ lo que haya en inventario/<dominio> en lugar de
+#:                                borrarlo; fija AQM_SELECT=0 (WRF) en la corrida de prueba; el script de
+#:                                corrida es emis_2018.sh por omision (SCRIPT=emis_2025.sh para otro)
+#:               1.2  29/12/2026 Toma del script (SCRIPT) el mes, el dia y el anio por omision
+#:               1.1  29/12/2026 Revisa herramientas, enlaces de chem/ y STOP en los logs;
 #:                                distingue diferencias (1) de errores (2); md5 en macOS;
 #:                                nccmp -T en porcentaje; detecta archivos extra
 #: Description : Prueba de regresion: corre emis_2018.sh en un dominio y compara
 #:               los wrfchemi contra una salida de referencia.
 #: Uso         : bash test/regresion.sh --genera   # crea/actualiza la referencia
 #:               bash test/regresion.sh            # compara contra la referencia
-#: Variables   : DOMINIO (colima), MECANISMOS ("radm2 saprc07"),
-#:               MES (10), DIA (31), TOL (1e-6, tolerancia relativa)
+#: Variables   : SCRIPT (emis_2018.sh), DOMINIO (colima), MES, DIA, ANIO (por omision, los de SCRIPT),
+#:               MECANISMOS ("radm2 saprc07"), TOL (1e-6, tolerancia relativa)
 #: Salida      : 0 todo igual | 1 hay diferencias | 2 error (herramientas, enlaces,
 #:               compilacion, corrida o referencia ausente)
 set -euo pipefail
 
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
-DOMINIO=${DOMINIO:-colima}
+error() { echo "ERROR: $*" >&2; exit 2; }
+
+# Script de corrida: emis_2018.sh (otro: SCRIPT=emis_2025.sh)
+SCRIPT=${SCRIPT:-emis_2018.sh}
+[ -f "$RAIZ/$SCRIPT" ] || error "no existe $SCRIPT"
+# primer valor asignado en el script: valor <variable> <patron del valor>
+valor() { sed -n "s/^$1=\($2\).*/\1/p" "$RAIZ/$SCRIPT" | head -1; }
+DOMINIO=${DOMINIO:-colima}   # dominio chico; el de $SCRIPT (centro) es muy grande para una prueba
+MES=${MES:-$(valor mes '[0-9][0-9]*')}
+DIA=${DIA:-$(valor dia '[0-9][0-9]*')}
+ANIO=${ANIO:-$(valor nyear '[0-9][0-9]*')}
 MECANISMOS=${MECANISMOS:-"radm2 saprc07"}
-MES=${MES:-10}
-DIA=${DIA:-31}
 TOL=${TOL:-1e-6}
+for v in DOMINIO MES DIA ANIO; do
+  [ -n "${!v}" ] || error "no pude leer $v de $SCRIPT; indiquelo con $v=..."
+done
 REF="$RAIZ/test/referencia/$DOMINIO"
 NUEVO="$RAIZ/test/salida/$DOMINIO"
 MODO=compara
-[ "${1:-}" = "--genera" ] && MODO=genera
-
-error() { echo "ERROR: $*" >&2; exit 2; }
+case "${1:-}" in
+  --genera) MODO=genera ;;
+  "")       ;;
+  *)        error "opcion desconocida: $1 (use --genera)" ;;
+esac
 
 cd "$RAIZ"
 
 # ---------- Comprobaciones previas: fallan rapido y con un mensaje claro ----------
-[ -n "$DOMINIO" ] || error "DOMINIO esta vacio"
 [ -f Makefile ] || error "no hay Makefile: ejecute primero ./configure"
 
 # Los enlaces 01_datos/chem/namelist.* deben resolver (un enlace roto hace que
@@ -67,16 +83,24 @@ make -s > test/make.log 2>&1 && make -s install >> test/make.log 2>&1 \
 DIA2=$(printf "%02d" $((10#$DIA)))
 rm -rf "$NUEVO"; mkdir -p "$NUEVO"
 for MECHA in $MECANISMOS; do
-  echo "== Ejecutando $DOMINIO / $MECHA / 2018-$MES-$DIA"
-  # Copia de emis_2018.sh con los parametros de la prueba
+  echo "== Ejecutando $DOMINIO / $MECHA / $ANIO-$MES-$DIA ($SCRIPT)"
+  # Copia de $SCRIPT con los parametros de la prueba
   sed -e "s/^dominio=.*/dominio=$DOMINIO/" \
       -e "s/^MECHA=.*/MECHA=$MECHA/" \
       -e "s/^mes=[0-9].*/mes=$MES/" \
       -e "s/^dia=[0-9].*/dia=$DIA/" \
       -e "s/^dia2=[0-9].*/dia2=$DIA/" \
       -e "s/^HacerArea=.*/HacerArea=1/" \
-      emis_2018.sh > test/_corre.sh
-  rm -rf "inventario/$DOMINIO"
+      -e "s/^AQM_SELECT=.*/AQM_SELECT=0/" \
+      "$RAIZ/$SCRIPT" > test/_corre.sh
+  # No borra salidas previas: si hay algo en inventario/$DOMINIO (p. ej. un wrfchemi real),
+  # lo mueve a test/respaldo/ antes de correr.
+  if [ -d "inventario/$DOMINIO" ] && [ -n "$(ls -A "inventario/$DOMINIO" 2>/dev/null)" ]; then
+    RESP="test/respaldo/${DOMINIO}_$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$RESP"
+    mv "inventario/$DOMINIO"/* "$RESP"/
+    echo "aviso: habia salidas en inventario/$DOMINIO; se movieron a $RESP"
+  fi
   bash test/_corre.sh > "test/corrida_${MECHA}.log" 2>&1 \
     || error "la corrida fallo, ver test/corrida_${MECHA}.log"
 
@@ -93,8 +117,8 @@ for MECHA in $MECANISMOS; do
 
   if ! ls "inventario/$DOMINIO"/wrfchemi* >/dev/null 2>&1; then
     echo "ERROR: la corrida no genero wrfchemi en inventario/$DOMINIO" >&2
-    LOG="tmp$DOMINIO/${MECHA}_${DIA2}.log"
-    if [ -f "$LOG" ]; then echo "--- ultimas lineas de $LOG:" >&2; tail -15 "$LOG" >&2; fi
+    LOG=$(ls "tmp$DOMINIO/${MECHA}_${DIA2}.log" "tmp$DOMINIO/${MECHA}_${DIA}.log" 2>/dev/null | head -1 || true)
+    if [ -n "$LOG" ]; then echo "--- ultimas lineas de $LOG:" >&2; tail -15 "$LOG" >&2; fi
     exit 2
   fi
   mkdir -p "$NUEVO/$MECHA"

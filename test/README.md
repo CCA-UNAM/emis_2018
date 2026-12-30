@@ -7,8 +7,9 @@ bash test/regresion.sh --genera   # 1 vez, con el codigo validado: crea test/ref
 bash test/regresion.sh            # despues de cada cambio: compara contra la referencia
 ```
 
-Por omision usa el dominio `colima`, los mecanismos `radm2` y `saprc07` y el dia 2018-10-31.
-Se cambian con variables de entorno, p. ej. `DOMINIO=monterrey bash test/regresion.sh`
+Por omision corre `emis_2018.sh` (otro: `SCRIPT=emis_2025.sh`) en el dominio `colima` (chico; el del script, `centro`, es muy grande
+para una prueba), con los mecanismos `radm2` y `saprc07`, y toma de ese script el mes, el dia y el anio (2018-10-31).
+Todo se cambia con variables de entorno, p. ej. `DOMINIO=monterrey bash test/regresion.sh`
 (Monterrey incluye fuentes puntuales; `colima` tiene pocas).
 
 ## Requisitos
@@ -23,7 +24,13 @@ Se cambian con variables de entorno, p. ej. `DOMINIO=monterrey bash test/regresi
   espera su opcion `-T`. En las fases de limpieza la salida debe ser identica.
 - Un NaN en una posicion y un numero en la otra cuenta como diferencia; un archivo `wrfchemi` que esta en la salida
   nueva y no en la referencia se informa como `EXTRA` y tambien hace fallar la prueba.
-- Cada corrida borra `inventario/<dominio>` y `test/salida/<dominio>`: no la use sobre un dominio cuya salida quiera conservar.
+- **No borra su salida real**: si `inventario/<dominio>` ya tiene archivos, los mueve a `test/respaldo/<dominio>_<fecha-hora>/` antes de correr
+  (aviso en pantalla). Si quiere conservarlos de todos modos, copielos antes. Lo que si se reemplaza en cada corrida es `test/salida/<dominio>`
+  y, por `emis_2018.sh`, el directorio de trabajo `tmp<dominio>`.
+- `compara_nc.py` compara solo los **datos** de las variables (no atributos ni dimensiones globales, que `nccmp -d -m` si revisa), por lo que los dos
+  comparadores no son equivalentes en metadatos.
+- La corrida de prueba fuerza `AQM_SELECT=0` (formato WRF-Chem) en su copia de `emis_2018.sh`, porque la prueba compara `wrfchemi*`; con
+  `AQM_SELECT=1` `saprc07` produce `AEMISSIONS.*` (CHIMERE) y no hay `wrfchemi`.
 - Si un programa termina con `STOP` (sale con codigo 0 y pasaria inadvertido) o la corrida no genera
   `wrfchemi`, se detiene con un error y muestra el log.
 
