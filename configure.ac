@@ -54,6 +54,13 @@ if test -z "${NETCDF_ROOT}"; then
         AC_PATH_PROG([NETCDF_ROOT], [ncdump])
         NETCDF_ROOT=`dirname $NETCDF_ROOT`   # Strip /ncdump
         NETCDF_ROOT=`dirname $NETCDF_ROOT`;  # Strip /bin
+        # ncdump may come from another installation (e.g. conda) without the
+        # Fortran interface: then use the prefix reported by nf-config.
+        AS_IF([test ! -f "$NETCDF_ROOT/include/netcdf.mod"],
+          [nc_fprefix=`${NETCDF_CONFIG} --prefix 2>/dev/null`
+           AS_IF([test -n "$nc_fprefix" && test -f "$nc_fprefix/include/netcdf.mod"],
+             [AC_MSG_NOTICE([netcdf.mod not found under $NETCDF_ROOT; using the nf-config prefix $nc_fprefix])
+              NETCDF_ROOT=$nc_fprefix])])
     else
         NETCDF_CONFIG="${NETCDF_ROOT}/bin/nf-config"
         NC_FC="`${NETCDF_CONFIG} --fc` "
@@ -84,13 +91,34 @@ AS_IF([ test -z "{$NC_INC}"],[NC_INC=-I$NETCDF_INC])
 AC_MSG_CHECKING([for netCDF library directory])
 AS_IF([test "X$NC_LIB" = "X"],[NC_LIB=$NETCDF_ROOT/lib])
 AC_MSG_RESULT([$NC_LIB])
-AS_IF([test ! -d $NETCDF_ROOT/lib ],[AC_MSG_ERROR([No such directory: $NC_LIB])])
-AS_IF([test -n $NC_LIB ],[AC_MSG_CHECKING([for -lnetcdff]);
-    AS_IF([test -f $NETCDF_ROOT/lib/libnetcdff.a],
-      [NC_LIB="$NC_LIB -lnetcdff -lnetcdf";AC_MSG_RESULT([yes])],
-      [NC_LIB="$NC_LIB -lnetcdf";AC_MSG_RESULT([no])
+AS_IF([test ! -d "$NETCDF_ROOT/lib" ],[AC_MSG_ERROR([No such directory: $NC_LIB])])
+# Append -lnetcdff / -lnetcdf only when nf-config did not already report them
+# (NC_LIB has several words, so it must be quoted in the tests).
+AS_IF([test -n "$NC_LIB"],[AC_MSG_CHECKING([for -lnetcdff]);
+    AS_IF([test -f "$NETCDF_ROOT/lib/libnetcdff.a"],
+      [AS_CASE([" $NC_LIB "],[*" -lnetcdff "*],[],[NC_LIB="$NC_LIB -lnetcdff"])
+       AS_CASE([" $NC_LIB "],[*" -lnetcdf "*],[],[NC_LIB="$NC_LIB -lnetcdf"])
+       AC_MSG_RESULT([yes])],
+      [AS_CASE([" $NC_LIB "],[*" -lnetcdf "*],[],[NC_LIB="$NC_LIB -lnetcdf"])
+       AC_MSG_RESULT([no])
    ])
 ])
+# In some layouts (Homebrew, Spack, modules) nf-config --flibs only reports the
+# netcdf-fortran directory and libnetcdf lives somewhere else. Ask the nc-config
+# that sits next to nf-config (same installation; not another one that happens
+# to come first in PATH, e.g. conda) for the netcdf-c library directory and add
+# it to NC_LIB when it is not there yet.
+NC_CONFIG_C=
+nc_fconfig=$(command -v "${NETCDF_CONFIG}" 2>/dev/null)
+AS_IF([test -n "$nc_fconfig" && test -x "$(dirname "$nc_fconfig")/nc-config"],
+  [NC_CONFIG_C="$(dirname "$nc_fconfig")/nc-config"])
+AS_IF([test -n "$NC_CONFIG_C"],
+  [NC_CLIBDIR=$($NC_CONFIG_C --libdir 2>/dev/null)
+   AS_IF([test -n "$NC_CLIBDIR" && test -d "$NC_CLIBDIR"],
+     [AS_CASE([" $NC_LIB "],
+        [*" -L$NC_CLIBDIR "*],[],
+        [NC_LIB="-L$NC_CLIBDIR $NC_LIB"
+         AC_MSG_NOTICE([adding netcdf-c library directory: -L$NC_CLIBDIR])])])])
 #
 # NC_INC and NC_LIB contain the flags for compilation and linking and are
 # exported to Makefiles

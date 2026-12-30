@@ -5216,6 +5216,18 @@ fi
 
         NETCDF_ROOT=`dirname $NETCDF_ROOT`   # Strip /ncdump
         NETCDF_ROOT=`dirname $NETCDF_ROOT`;  # Strip /bin
+        # ncdump may come from another installation (e.g. conda) without the
+        # Fortran interface: then use the prefix reported by nf-config.
+        if test ! -f "$NETCDF_ROOT/include/netcdf.mod"
+then :
+  nc_fprefix=`${NETCDF_CONFIG} --prefix 2>/dev/null`
+           if test -n "$nc_fprefix" && test -f "$nc_fprefix/include/netcdf.mod"
+then :
+  { printf "%s\n" "$as_me:${as_lineno-$LINENO}: netcdf.mod not found under $NETCDF_ROOT; using the nf-config prefix $nc_fprefix" >&5
+printf "%s\n" "$as_me: netcdf.mod not found under $NETCDF_ROOT; using the nf-config prefix $nc_fprefix" >&6;}
+              NETCDF_ROOT=$nc_fprefix
+fi
+fi
     else
         NETCDF_CONFIG="${NETCDF_ROOT}/bin/nf-config"
         NC_FC="`${NETCDF_CONFIG} --fc` "
@@ -5280,25 +5292,71 @@ then :
 fi
 { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: $NC_LIB" >&5
 printf "%s\n" "$NC_LIB" >&6; }
-if test ! -d $NETCDF_ROOT/lib
+if test ! -d "$NETCDF_ROOT/lib"
 then :
   as_fn_error $? "No such directory: $NC_LIB" "$LINENO" 5
 fi
-if test -n $NC_LIB
+# Append -lnetcdff / -lnetcdf only when nf-config did not already report them
+# (NC_LIB has several words, so it must be quoted in the tests).
+if test -n "$NC_LIB"
 then :
   { printf "%s\n" "$as_me:${as_lineno-$LINENO}: checking for -lnetcdff" >&5
 printf %s "checking for -lnetcdff... " >&6; };
-    if test -f $NETCDF_ROOT/lib/libnetcdff.a
+    if test -f "$NETCDF_ROOT/lib/libnetcdff.a"
 then :
-  NC_LIB="$NC_LIB -lnetcdff -lnetcdf";{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
+  case " $NC_LIB " in #(
+  *" -lnetcdff "*) :
+     ;; #(
+  *) :
+    NC_LIB="$NC_LIB -lnetcdff" ;;
+esac
+       case " $NC_LIB " in #(
+  *" -lnetcdf "*) :
+     ;; #(
+  *) :
+    NC_LIB="$NC_LIB -lnetcdf" ;;
+esac
+       { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: yes" >&5
 printf "%s\n" "yes" >&6; }
 else case e in #(
-  e) NC_LIB="$NC_LIB -lnetcdf";{ printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
+  e) case " $NC_LIB " in #(
+  *" -lnetcdf "*) :
+     ;; #(
+  *) :
+    NC_LIB="$NC_LIB -lnetcdf" ;;
+esac
+       { printf "%s\n" "$as_me:${as_lineno-$LINENO}: result: no" >&5
 printf "%s\n" "no" >&6; }
     ;;
 esac
 fi
 
+fi
+# In some layouts (Homebrew, Spack, modules) nf-config --flibs only reports the
+# netcdf-fortran directory and libnetcdf lives somewhere else. Ask the nc-config
+# that sits next to nf-config (same installation; not another one that happens
+# to come first in PATH, e.g. conda) for the netcdf-c library directory and add
+# it to NC_LIB when it is not there yet.
+NC_CONFIG_C=
+nc_fconfig=$(command -v "${NETCDF_CONFIG}" 2>/dev/null)
+if test -n "$nc_fconfig" && test -x "$(dirname "$nc_fconfig")/nc-config"
+then :
+  NC_CONFIG_C="$(dirname "$nc_fconfig")/nc-config"
+fi
+if test -n "$NC_CONFIG_C"
+then :
+  NC_CLIBDIR=$($NC_CONFIG_C --libdir 2>/dev/null)
+   if test -n "$NC_CLIBDIR" && test -d "$NC_CLIBDIR"
+then :
+  case " $NC_LIB " in #(
+  *" -L$NC_CLIBDIR "*) :
+     ;; #(
+  *) :
+    NC_LIB="-L$NC_CLIBDIR $NC_LIB"
+         { printf "%s\n" "$as_me:${as_lineno-$LINENO}: adding netcdf-c library directory: -L$NC_CLIBDIR" >&5
+printf "%s\n" "$as_me: adding netcdf-c library directory: -L$NC_CLIBDIR" >&6;} ;;
+esac
+fi
 fi
 #
 # NC_INC and NC_LIB contain the flags for compilation and linking and are
