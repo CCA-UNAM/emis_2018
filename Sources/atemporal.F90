@@ -636,14 +636,22 @@ end subroutine area_grids_count
 !>   @version 3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 subroutine huso_horario
-    integer ::i,k,iedo
+    integer ::i,k,iedo,icve
     print *,'Start uso horario'
     do k=1,nf
        do i=1,nm
-        iedo=int(idsm(k,i)/1000)
+        icve=idsm(k,i)          ! clave estado*1000+municipio (se sobrescribe con el huso)
+        iedo=int(icve/1000)
+!       Huso estandar (horas al oeste de UTC) vigente en 2018, segun la Ley del Sistema de
+!       Horario en los Estados Unidos Mexicanos (DOF 29-12-2001; reformas DOF 06-01-2010 y 31-01-2015):
+!       Zona Noroeste (BC)=8; Zona Pacifico (BCS, Chihuahua, Nayarit, Sinaloa, Sonora)=7;
+!       Bahia de Banderas (18020, Nayarit) en Zona Centro=6; Zona Sureste (Quintana Roo)=5.
+!       Solo es valido para el inventario 2018: en 2022 Chihuahua paso a la Zona Centro
+!       (Ley de los Husos Horarios, DOF 28-10-2022 y 29-11-2022); revisar al usar otro anio.
         idsm(k,i)=6
-        if(iedo.eq.2 .or.iedo.eq.3) idsm(k,i)=8
-        if(iedo.eq.8 .or.iedo.eq.18 .and.iedo.eq.25 .and.iedo.eq.26)idsm(k,i)=7
+        if(iedo.eq.2) idsm(k,i)=8
+        if(iedo.eq.3 .or. iedo.eq.8 .or. iedo.eq.18 .or. iedo.eq.25 .or. iedo.eq.26) idsm(k,i)=7
+        if(icve.eq.18020) idsm(k,i)=6
         if(iedo.eq.23) idsm(k,i)=5
        end do
     end do

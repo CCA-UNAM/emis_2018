@@ -3,10 +3,22 @@
 ## [4.1] - 30/12/2026
 
 ### Cambiado
-- `Sources/movil_spatial.F90` (MSpatial.exe): la columna `im` (huso horario) de `M_*.csv` pasa de 6 a 7 en
-  Nayarit, Sinaloa y Sonora (estados 18, 25, 26); en las pruebas (`prueba2`, `centro`) solo aparece Nayarit. La condición anterior (`iedo.eq.8 .or. iedo.eq.18 .and. iedo.eq.25 .and. iedo.eq.26`)
-  solo se cumplía para el estado 8. Ahora es `8 .or. 18 .or. 25 .or. 26`, con el comentario `REVISAR husos vigentes`.
-  Los demás estados (incluido el 8, que ya tenía 7) y los archivos `salida.csv`, `salida2.csv` y `gri_movil.csv` no cambian.
+- **Husos horarios (`im`) en `Sources/movil_spatial.F90` (MSpatial.exe) y `Sources/atemporal.F90` (`huso_horario`).**
+  `im` es el huso estándar en horas al oeste de UTC (5, 6, 7 u 8); el horario de verano se aplica aparte.
+  La condición anterior (`iedo.eq.8 .or. iedo.eq.18 .and. iedo.eq.25 .and. iedo.eq.26`) solo se cumplía
+  para Chihuahua (8). Ahora, para el inventario 2018:
+  - Baja California (2): 8 (Zona Noroeste).
+  - Baja California Sur (3), Chihuahua (8), Nayarit (18), Sinaloa (25) y Sonora (26): 7 (Zona Pacífico).
+    Cambian de 6 a 7 Nayarit, Sinaloa y Sonora, y de 8 a 7 Baja California Sur. Chihuahua ya tenía 7.
+  - Bahía de Banderas (clave 18020, Nayarit): 6 (Zona Centro).
+  - Quintana Roo (23): 5 (Zona Sureste). En `movil_spatial.F90` estaba en 6; `atemporal.F90` ya usaba 5.
+  - Los demás estados: 6.
+  Fuentes oficiales: Ley del Sistema de Horario en los Estados Unidos Mexicanos (DOF 29-12-2001, con
+  reformas DOF 06-01-2010 y 31-01-2015) y Decreto del horario estacional (DOF 01-03-2002, reforma
+  DOF 28-04-2017). Esta asignación solo vale para 2018: desde la Ley de los Husos Horarios
+  (DOF 28-10-2022, reforma DOF 29-11-2022) Chihuahua está en la Zona Centro (UTC-6), salvo cinco municipios
+  fronterizos, y el horario de verano se eliminó. En las pruebas (`prueba2`, `centro`) solo cambia
+  Nayarit (6 a 7), sin Bahía de Banderas; esos dominios no incluyen los estados 2, 3, 8 ni 23.
 - `count` en MSpatial: la búsqueda de `im2` por celda usa búsqueda binaria sobre `grid2` (ya ordenada por
   `SortUnique`) en lugar de una búsqueda lineal. Salidas idénticas.
 - `sf`, `hf` y `en_emis` (usadas en los avisos) son `allocatable`.
@@ -23,8 +35,9 @@
 - Comentario de cabecera de `movil_spatial.F90` (archivos de entrada que usa realmente).
 
 ### Pendiente
-- Baja California Sur (estado 3) sigue con `im=8`; en 2018 le correspondía UTC-7 (Zona Pacífico).
-- Nayarit completo queda en 7, pero Bahía de Banderas (18020) está en UTC-6; Chihuahua completo queda en 6.
+- El horario de verano se aplica igual a todos los husos (abril a octubre); Sonora y Quintana Roo no lo tienen
+  y la franja fronteriza usa el calendario de EE.UU. (marzo a noviembre).
+- Para inventarios posteriores a 2022 hay que revisar `im` (Chihuahua, y el fin del horario de verano).
 - `sort_uniq.F90`: `Merge` lee `list(kz)` con `kz=Finish` (fuera de rango) y falla con `-fcheck=bounds`.
 
 ## [4.0]

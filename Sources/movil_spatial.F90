@@ -288,8 +288,16 @@ subroutine mobile_emiss_reading
     do i=1,nl2
         read(10,*,ERR=160) grid(i),id2(i),streeF(i),highwF(i)
         iedo=int(id2(i)/1000)
-        if(iedo.eq.2 .or.iedo.eq.3) im(i)=8
-        if(iedo.eq.8 .or. iedo.eq.18 .or. iedo.eq.25 .or. iedo.eq.26) im(i)=7  ! REVISAR husos vigentes
+!       Huso estandar (horas al oeste de UTC) vigente en 2018, segun la Ley del Sistema de
+!       Horario en los Estados Unidos Mexicanos (DOF 29-12-2001; reformas DOF 06-01-2010 y 31-01-2015):
+!       Zona Noroeste (BC)=8; Zona Pacifico (BCS, Chihuahua, Nayarit, Sinaloa, Sonora)=7;
+!       Bahia de Banderas (18020, Nayarit) en Zona Centro=6; Zona Sureste (Quintana Roo)=5.
+!       Solo es valido para el inventario 2018: en 2022 Chihuahua paso a la Zona Centro
+!       (Ley de los Husos Horarios, DOF 28-10-2022 y 29-11-2022); revisar al usar otro anio.
+        if(iedo.eq.2) im(i)=8
+        if(iedo.eq.3 .or. iedo.eq.8 .or. iedo.eq.18 .or. iedo.eq.25 .or. iedo.eq.26) im(i)=7
+        if(id2(i).eq.18020) im(i)=6
+        if(iedo.eq.23) im(i)=5
         !print *,i,grid(i),id2(i),streeF(i),highwF(i)
     end do
     print *,'End reading file gri_movil.csv',nl2
