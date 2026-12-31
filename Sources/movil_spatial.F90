@@ -6,7 +6,7 @@
 !          Distribución espacial de las emisiones de fuentes moviles
 !          Program that reads MOVES2015 and spatial allocation
 !
-!   Usa emiss_2015,csv, fracc_2008.csv, salida.csv, gri_movil.csv
+!   Usa emis/movil/emiss_2018.csv y gri_movil.csv (generado por agrega.exe)
 !  ifort -O3 -axAVX -o MSpatial.exe movil_spatial.F90
 !
 !  Cambios
@@ -14,8 +14,8 @@
 !       18/11/2017  Se incluyen GSO4, OTHER, POA
 !> @brief For movil_spatial.F90 program. Mobile emissions spatial distribution
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/23/2021
-!>   @version  3.0
+!>   @date  30/12/2026
+!>   @version  4.1
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 module mobile_spatial_mod
 !> Number of lines in emissions file
@@ -49,8 +49,8 @@ end module mobile_spatial_mod
 !> Allocates the municipatily emission in to a grid
 !> the grid is obtained from specific geographical area selected by _zona_ variable in namelist_emis.nml
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
-!>   @version  3.0
+!>   @date  30/12/2026
+!>   @version  4.1
 program movil_spatial
 use mobile_spatial_mod
 
@@ -74,8 +74,8 @@ contains
 !     |_|                      |_____|                         |___/
 !> @brief Stores mobile sources emissions in a grid per pollutant file
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/23/2021
-!>   @version  3.0
+!>   @date  30/12/2026
+!>   @version  4.1
 subroutine mobile_spatial_storing
     integer i,j,k,iun
 	character(len=15) ::name
@@ -110,11 +110,18 @@ end subroutine mobile_spatial_storing
 !     |_|                      |_____|                             |___/
 !> @brief Allocates municipality sources emissions in a grid
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/23/2021
-!>   @version  3.0
+!>   @date  30/12/2026
+!>   @version  4.1
 subroutine mobile_spatial_locating
 implicit none
   integer i,j,ii,l,k
+  integer, parameter :: kmax=33000   ! clave estado*1000+municipio maxima
+  integer, parameter :: nlista=30    ! maximo de municipios que se listan en los avisos
+  integer :: nsin_g,nsin_v,nsin_c,nmun,nl_v,nl_c
+  integer :: lista_v(nlista),lista_c(nlista)
+  real(8),allocatable :: sf(:),hf(:),inv(:,:)
+  real(8) :: tot_ei,tot_pe
+  logical,allocatable :: en_emis(:),en_gri(:)
 	print *,' Start doing spatial allocation'
 	print *,(pol(i),i=1,npol)
 	call count  ! counts grids and scc different values
@@ -140,6 +147,81 @@ implicit none
 	end do !i
 end do! k
 !!!!$omp end parallel do
+!
+!   Avisos: municipios con emisiones que pierden masa en la asignacion.
+!   streeF y highwF ya vienen multiplicados por 0.90 y 0.10: en un municipio
+!   completo suman 0.90 y 0.10. Sin filas de vialidades se pierde el 90 %,
+!   sin filas de carreteras el 10 %. En un municipio cortado por el dominio
+!   las sumas son menores y es normal; solo se avisa si son exactamente cero.
+    allocate(sf(0:kmax),hf(0:kmax),en_emis(0:kmax),en_gri(0:kmax))
+    sf=0.d0 ; hf=0.d0 ; en_emis=.false. ; en_gri=.false.
+    do i=1,nl2
+        k=int(id2(i))
+        if(k.ge.0 .and. k.le.kmax) then
+            en_gri(k)=.true.
+            sf(k)=sf(k)+streeF(i)
+            hf(k)=hf(k)+highwF(i)
+        end if
+    end do
+    do j=1,nl
+        k=int(emid(j))
+        if(k.ge.0 .and. k.le.kmax) en_emis(k)=.true.
+    end do
+    nsin_g=0 ; nsin_v=0 ; nsin_c=0 ; nmun=0 ; nl_v=0 ; nl_c=0
+    do k=0,kmax
+        if(.not.en_emis(k)) cycle
+        if(.not.en_gri(k)) then
+            nsin_g=nsin_g+1       ! solo se cuenta: fuera del dominio es lo esperado
+            cycle
+        end if
+        nmun=nmun+1
+        if(sf(k).le.0.d0) then
+            nsin_v=nsin_v+1
+            if(nl_v.lt.nlista) then
+                nl_v=nl_v+1 ; lista_v(nl_v)=k
+            end if
+        end if
+        if(hf(k).le.0.d0) then
+            nsin_c=nsin_c+1
+            if(nl_c.lt.nlista) then
+                nl_c=nl_c+1 ; lista_c(nl_c)=k
+            end if
+        end if
+    end do
+    print *,' Municipios con emisiones y sin filas en gri_movil.csv (fuera del dominio):',nsin_g
+    print *,' Municipios con emisiones y filas en gri_movil.csv:',nmun
+    if(nsin_v.gt.0) then
+        print *,' AVISO: municipios sin vialidades (se pierde el 90 % de su emision):',nsin_v
+        print '(2X,*(I6))',lista_v(1:nl_v)
+        if(nsin_v.gt.nl_v) print *,'  ...'
+    end if
+    if(nsin_c.gt.0) then
+        print *,' AVISO: municipios sin carreteras (se pierde el 10 % de su emision):',nsin_c
+        print '(2X,*(I6))',lista_c(1:nl_c)
+        if(nsin_c.gt.nl_c) print *,'  ...'
+    end if
+!
+!   Balance de masa (Mg/anio): lo asignado a las celdas frente al inventario
+!   de los municipios que tienen filas en gri_movil.csv. Razon ~1: no se pierde
+!   masa; menor que 1: municipios cortados por el dominio o sin vialidades/carreteras.
+    allocate(inv(npol,1))
+    do ii=1,npol
+        tot_ei=0.d0
+        do j=1,nl
+            k=int(emid(j))
+            if(k.ge.0 .and. k.le.kmax) then
+                if(en_gri(k)) tot_ei=tot_ei+real(ei(j,ii),8)
+            end if
+        end do
+        inv(ii,1)=tot_ei
+    end do
+    print *,' Balance de masa (municipios con filas en gri_movil.csv)'
+    print *,'   contaminante   inventario(Mg)   asignado(Mg)   razon'
+    do ii=1,npol
+        tot_pe=sum(real(pemi(:,ii,:),8))
+        print '(2X,A5,2ES16.6,F10.5)',pol(ii),inv(ii,1),tot_pe,tot_pe/max(inv(ii,1),tiny(1.d0))
+    end do
+    deallocate(sf,hf,en_emis,en_gri,inv)
 end subroutine mobile_spatial_locating
 !                  _     _ _
 !  _ __ ___   ___ | |__ (_) | ___
@@ -154,8 +236,8 @@ end subroutine mobile_spatial_locating
 !                         |_____|                            |___/
 !> @brief Reads mobile emission file from MOVES emiss_2018.csv
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/23/2021
-!>   @version  3.0
+!>   @date  30/12/2026
+!>   @version  4.1
 subroutine mobile_emiss_reading
 	implicit none
 	integer:: i,j,iedo
@@ -206,8 +288,16 @@ subroutine mobile_emiss_reading
     do i=1,nl2
         read(10,*,ERR=160) grid(i),id2(i),streeF(i),highwF(i)
         iedo=int(id2(i)/1000)
-        if(iedo.eq.2 .or.iedo.eq.3) im(i)=8
-        if(iedo.eq.8 .or.iedo.eq.18.and.iedo.eq.25.and.iedo.eq.26)im(i)=7
+!       Huso estandar (horas al oeste de UTC) vigente en 2018, segun la Ley del Sistema de
+!       Horario en los Estados Unidos Mexicanos (DOF 29-12-2001; reformas DOF 06-01-2010 y 31-01-2015):
+!       Zona Noroeste (BC)=8; Zona Pacifico (BCS, Chihuahua, Nayarit, Sinaloa, Sonora)=7;
+!       Bahia de Banderas (18020, Nayarit) en Zona Centro=6; Zona Sureste (Quintana Roo)=5.
+!       Solo es valido para el inventario 2018: en 2022 Chihuahua paso a la Zona Centro
+!       (Ley de los Husos Horarios, DOF 28-10-2022 y 29-11-2022); revisar al usar otro anio.
+        if(iedo.eq.2) im(i)=8
+        if(iedo.eq.3 .or. iedo.eq.8 .or. iedo.eq.18 .or. iedo.eq.25 .or. iedo.eq.26) im(i)=7
+        if(id2(i).eq.18020) im(i)=6
+        if(iedo.eq.23) im(i)=5
         !print *,i,grid(i),id2(i),streeF(i),highwF(i)
     end do
     print *,'End reading file gri_movil.csv',nl2
@@ -232,26 +322,37 @@ end subroutine mobile_emiss_reading
 !> @brief Counting the number of different GRDICODE cells,
 !>  obtains unique SCC and timezones (im)
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  20/12/2022
-!>   @version  3.5
+!>   @date  30/12/2026
+!>   @version  4.1
 subroutine count
     use SortUnique
-    integer :: ii,i,j
+    integer :: ii,i,lo,hi,mid
+    logical, allocatable :: done(:)
     integer(kind=4), allocatable  :: lista(:)
     character(len=10), allocatable :: listc(:)
     lista=grid
     grid2=Unique(lista)
     deallocate(lista)
     allocate(im2(size(grid2)))
-    ! Busca la timezone a partir del grid
-    do j=1,size(grid2)
-        do i=1,size(grid)
-            if(grid(i).eq.grid2(j)) then
-                im2(j)=im(i)
-                exit
+    ! Busca la timezone: primera fila de cada celda (busqueda binaria en grid2 ordenada)
+    allocate(done(size(grid2)))
+    done=.false.
+    do i=1,size(grid)
+        lo=1; hi=size(grid2)
+        do while(lo.lt.hi)
+            mid=(lo+hi)/2
+            if(grid2(mid).lt.grid(i)) then
+                lo=mid+1
+            else
+                hi=mid
             end if
         end do
+        if(.not.done(lo)) then
+            im2(lo)=im(i)
+            done(lo)=.true.
+        end if
     end do
+    deallocate(done)
     print *,'    Number of different cells',size(grid2)
 !
 ! From emissions file F_moviles.csv

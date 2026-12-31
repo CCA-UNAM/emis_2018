@@ -7,7 +7,7 @@
 # Process this file with autoconf to produce a configure script.
 
 AC_PREREQ([2.71])
-AC_INIT([DIETE], [4.0], [agustin@atmosfera.unam.mx])
+AC_INIT([DIETE], [4.1], [agustin@atmosfera.unam.mx])
 # Define our M4 macro directory
 AC_CONFIG_AUX_DIR([autoconf])
 AM_INIT_AUTOMAKE([1.11 foreign subdir-objects])
