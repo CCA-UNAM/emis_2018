@@ -25,7 +25,13 @@ Cambios en la asignación espacial de fuentes móviles (`MSpatial.exe`) y en el 
   Juárez, Práxedis G. Guerrero y Guadalupe) y no hay horario de verano fuera de la frontera norte.
 - El horario de verano se aplica igual a todos los husos.
 - `sort_uniq.F90` accede fuera de rango en `Merge` (no afecta resultados; falla con `-fcheck=bounds`).
-- La clave 18020 (Bahía de Banderas) y las de los municipios fronterizos de Chihuahua salen de Wikipedia, no del catálogo de INEGI.
+- Verificado: la correspondencia clave–nombre de Bahía de Banderas (18020) y de los municipios fronterizos de Chihuahua
+  (08005 Ascensión, 08015 Coyame del Sotol, 08028 Guadalupe, 08035 Janos, 08037 Juárez, 08042 Manuel Benavides,
+  08052 Ojinaga y 08053 Praxedis G. Guerrero) coincide con el ITER del Censo 2020 de INEGI.
+- Pendiente, solo para inventarios posteriores a 2022 (en 2018 todo Chihuahua estaba en UTC-7): los cinco municipios
+  de Chihuahua que conservan UTC-7 (Ascensión, Guadalupe, Janos, Juárez y Praxedis G. Guerrero) aparecen por nombre en el
+  art. 5 de la Ley de los Husos Horarios, pero el huso efectivo sale de la base IANA y de Wikipedia, porque la ley lo expresa
+  por meridiano; no se contrastó con otra fuente oficial.
 - Ninguna corrida real incluye los estados 2, 3, 8 ni 23; BCS y Quintana Roo se verificaron solo con una prueba sintética.
 
 ## Actualizar
