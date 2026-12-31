@@ -22,6 +22,8 @@
 - `count` en MSpatial: la búsqueda de `im2` por celda usa búsqueda binaria sobre `grid2` (ya ordenada por
   `SortUnique`) en lugar de una búsqueda lineal. Salidas idénticas.
 - `sf`, `hf` y `en_emis` (usadas en los avisos) son `allocatable`.
+- `configure`, `aclocal.m4` y los `Makefile.in` se regeneraron con autoconf 2.73 / automake 1.20 (antes 2.72 / 1.17)
+  y reportan DIETE 4.1; `autoreconf -i` ya no es necesario para esta versión.
 
 ### Agregado
 - MSpatial imprime el conteo de municipios con emisiones y sin filas en `gri_movil.csv` (no los lista).
@@ -38,7 +40,9 @@
 - El horario de verano se aplica igual a todos los husos (abril a octubre); Sonora y Quintana Roo no lo tienen
   y la franja fronteriza usa el calendario de EE.UU. (marzo a noviembre).
 - Para inventarios posteriores a 2022 hay que revisar `im` (Chihuahua, y el fin del horario de verano).
+- La clave 18020 (Bahía de Banderas) y las de los municipios fronterizos de Chihuahua salen de Wikipedia, no del catálogo de INEGI.
+- Ninguna corrida real incluye los estados 2, 3, 8 ni 23; BCS y Quintana Roo se verificaron solo con una prueba sintética.
 - `sort_uniq.F90`: `Merge` lee `list(kz)` con `kz=Finish` (fuera de rango) y falla con `-fcheck=bounds`.
 
 ## [4.0]
-- Versión inicial registrada en `configure.ac` (sin etiqueta git previa).
+- Versión inicial registrada en `configure.ac` (sin etiqueta git previa). La versión 4.1 tiene la etiqueta `v4.1`.
