@@ -22,6 +22,8 @@
 - `count` en MSpatial: la búsqueda de `im2` por celda usa búsqueda binaria sobre `grid2` (ya ordenada por
   `SortUnique`) en lugar de una búsqueda lineal. Salidas idénticas.
 - `sf`, `hf` y `en_emis` (usadas en los avisos) son `allocatable`.
+- `configure`, `aclocal.m4` y los `Makefile.in` se regeneraron con autoconf 2.73 / automake 1.20 (antes 2.72 / 1.17)
+  y reportan DIETE 4.1; `autoreconf -i` ya no es necesario para esta versión.
 
 ### Agregado
 - MSpatial imprime el conteo de municipios con emisiones y sin filas en `gri_movil.csv` (no los lista).
@@ -38,7 +40,15 @@
 - El horario de verano se aplica igual a todos los husos (abril a octubre); Sonora y Quintana Roo no lo tienen
   y la franja fronteriza usa el calendario de EE.UU. (marzo a noviembre).
 - Para inventarios posteriores a 2022 hay que revisar `im` (Chihuahua, y el fin del horario de verano).
+- Verificado: la correspondencia clave–nombre de Bahía de Banderas (18020) y de los municipios fronterizos de Chihuahua
+  (08005 Ascensión, 08015 Coyame del Sotol, 08028 Guadalupe, 08035 Janos, 08037 Juárez, 08042 Manuel Benavides,
+  08052 Ojinaga y 08053 Praxedis G. Guerrero) coincide con el ITER del Censo 2020 de INEGI.
+- Pendiente, solo para inventarios posteriores a 2022 (en 2018 todo Chihuahua estaba en UTC-7): los cinco municipios
+  de Chihuahua que conservan UTC-7 (Ascensión, Guadalupe, Janos, Juárez y Praxedis G. Guerrero) aparecen por nombre en el
+  art. 5 de la Ley de los Husos Horarios, pero el huso efectivo sale de la base IANA y de Wikipedia, porque la ley lo expresa
+  por meridiano; no se contrastó con otra fuente oficial.
+- Ninguna corrida real incluye los estados 2, 3, 8 ni 23; BCS y Quintana Roo se verificaron solo con una prueba sintética.
 - `sort_uniq.F90`: `Merge` lee `list(kz)` con `kz=Finish` (fuera de rango) y falla con `-fcheck=bounds`.
 
 ## [4.0]
-- Versión inicial registrada en `configure.ac` (sin etiqueta git previa).
+- Versión inicial registrada en `configure.ac` (sin etiqueta git previa). La versión 4.1 tiene la etiqueta `v4.1`.
