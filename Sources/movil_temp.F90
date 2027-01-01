@@ -783,8 +783,14 @@ end subroutine map_scc
 !  \__\___|_|_|_| .__/\___/_| \__,_|_|_/__/\__\___/_| |_|_||_\__, |
 !               |_|                 |___|                    |___/
 !>  @brief Saves mobile emission with the temporal profile in hourly basis.
+!>
+!>  The three OpenMP sections write different files. The scratch variables suma, j
+!>  and k are private in each section. Until 01/01/2027 they were shared: suma was
+!>  overwritten by the other sections (rows written or lost at random), and k
+!>  (loop index of the inorganics section) was reset by the sections of PM2.5 and
+!>  VOC (k=nf-1, k=nf).
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 subroutine mobile_temporal_storing
@@ -796,7 +802,7 @@ subroutine mobile_temporal_storing
   real suma
   character(len=3):: cdia(7)
   data cdia/'MON','TUE','WND','THR','FRD','SAT','SUN'/
-!$omp parallel sections num_threads (3) private(iun,i,l)
+!$omp parallel sections num_threads (3) private(iun,i,j,k,l,suma)
 !$omp section
   do k=1,nf-2
     write(6,170) casn(k),efile(k)
