@@ -712,9 +712,21 @@ end subroutine ubicar
 !  \___|_|  \___|\__,_|____| .__/ \___|_|  |_| |_|_|
 !                    |_____|_|
 !>  @brief Develops a 24 hour profile for CST with or witput daylight savingd day
+!>
+!>  Gridded profile index (3rd index of t_prof_m): 1 week days (temporal_week.nc),
+!>  2 saturday (temporal_saba.nc) and 3 sunday (temporal_domi.nc).
+!>  The first m hours of the output day (branch m+l>hday) are the last hours of the
+!>  previous local day, so they use the profile of the previous day and diap:
+!>  monday uses sunday (3), tuesday to saturday use week days (1) and sunday uses
+!>  saturday (2). The remaining hours belong to the current day and use dia:
+!>  monday to saturday use week days (1) and sunday uses saturday (2).
+!>  Before 01/01/2027 the test of the week days was (daytype.ge.2 .or. daytype.le.6),
+!>  always true, so monday took profile 3 and then it was overwritten with profile 1
+!>  and temporal_domi.nc was never used. Now monday uses profile 3 only in the first
+!>  m hours. The result changes only on mondays.
 !>   @param status NetCDF functions return a non-zero status codes on error.
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 subroutine crea_perfil
@@ -736,12 +748,11 @@ do i=1,size(idcg)
     do l=1,hday
       if(m+l.gt.hday) then
         if(daytype.eq.1) tCST(i,is,it,m+l-hday)=t_prof_m(idx(i),idy(i),3,id(is),mscc(it),l)*diap(it,is)
-        if(daytype.ge.2 .or. daytype.le.6) & !martes a sabado
+        if(daytype.ge.2 .and. daytype.le.6) & !martes a sabado
         tCST(i,is,it,m+l-hday)=t_prof_m(idx(i),idy(i),1,id(is),mscc(it),l)*diap(it,is)
         if(daytype.eq.7) tCST(i,is,it,m+l-hday)=t_prof_m(idx(i),idy(i),2,id(is),mscc(1),l)*diap(it,is)
         else
-        if(daytype.eq.1) tCST(i,is,it,m+l)=t_prof_m(idx(i),idy(i),3,id(is),mscc(it),l)*dia(it,is)
-        if(daytype.ge.2 .or. daytype.le.6) &!martes a sabado
+        if(daytype.ge.1 .and. daytype.le.6) &!lunes a sabado, horas del dia en curso
         tCST(i,is,it,m+l)=t_prof_m(idx(i),idy(i),1,id(is),mscc(it),l)*dia(it,is)
         if(daytype.eq.7) tCST(i,is,it,m+l)=t_prof_m(idx(i),idy(i),2,id(is),mscc(1),l)*dia(it,is)
       end if

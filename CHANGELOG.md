@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## [Sin publicar]
+
+Corrección en la rama `fix/movil-temp-lunes`; no forma parte de la versión 4.1 publicada. Sin fusionar.
+
+### Corregido
+- **`Sources/movil_temp.F90`, `crea_perfil`: el perfil horario de los lunes en fuentes móviles.** La condición
+  `daytype.ge.2 .or. daytype.le.6` (martes a sábado) era siempre verdadera. El lunes (`daytype=1`) se asignaba
+  primero el perfil de domingo (`temporal_domi.nc`, índice 3) y después se sobrescribía con el de entre semana
+  (`temporal_week.nc`, índice 1), de modo que `temporal_domi.nc` nunca se usaba. Ahora la condición es
+  `daytype.ge.2 .and. daytype.le.6` y el lunes usa el perfil de domingo en las primeras horas del día de salida
+  (las últimas horas locales del domingo anterior, rama `m+l>hday`), con el factor semanal del domingo, como ya
+  hacen las celdas sin perfil gridded (`temporal_wkend.txt`). El resto de las horas del lunes sigue con el perfil
+  de entre semana.
+  **Cambia el resultado SOLO de los lunes en fuentes móviles** de las celdas con perfil gridded (dominio del centro
+  de México). No cambian los martes a sábado ni los domingos (`daytype=7`), ni las celdas sin perfil gridded. Tampoco
+  cambia el tratamiento de los domingos que `crea_anio_csv` marca con `day_type` 6.
 ## [4.1] - 30/12/2026
 
 ### Cambiado
