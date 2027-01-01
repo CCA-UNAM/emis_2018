@@ -139,7 +139,9 @@ implicit none
 !$omp parallel sections num_threads (4) private(fname,nl)
 !$omp section
     fname=trim(cdum)//'gri_pob.csv'
-    nl=cuenta_linea(fname)-1
+!   gri_pob.csv puede tener una o dos lineas de cabecera (ver lee_file)
+    nl=cuenta_linea(fname)
+    if (pob_2a_cabecera(fname)) nl=nl-1
     allocate(grip(nl),idp(nl),fp1(nl),fp2(nl),fp3(nl))
     call lee_file(fname,grip,idp,fp1,fp2,fp3)
 !$omp section
@@ -596,7 +598,7 @@ integer function cuenta_mun(archivo)
 end function
 !>	@brief Reads area fraction data from the surrogate file.
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 !>   @param archivo file to be read
@@ -613,18 +615,30 @@ end function
 !            |_____|
 subroutine lee_file(archivo,grid,id,frac,frac2,frac3)
     implicit none
-    integer i,nl,iun
+    integer i,iun
     integer, dimension(:), intent(inout)::grid,id
     real,dimension(:), intent(inout)::frac
     real,dimension(:), optional,intent(inout)::frac2,frac3
     character (len=*), intent(in)::archivo
     character (len=18):: cdum
+    character (len=1024):: linea
     open(newunit=iun,file=archivo,status='OLD',action='read')
     read (iun,*) cdum
     if (present(frac2).and.present(frac3))then
-        read (iun,*) cdum
+!       La segunda linea puede ser otra cabecera (archivos de zonas viejas) o ya
+!       un dato. Si es un dato no se descarta. Las filas se leen como texto y se
+!       les agrega una coma: un campo vacio (p. ej. Furb en ",,") queda en 0 y
+!       una fila corta no consume la linea siguiente.
+        if (size(id).gt.0) then
+            call siguiente_linea(iun,linea)
+            if (.not.es_dato(linea)) call siguiente_linea(iun,linea)
+        end if
         do i=1,size(id)
-            read(iun,*)grid(i),id(i),frac(i),frac2(i),frac3(i)
+            if (i.gt.1) call siguiente_linea(iun,linea)
+            linea=trim(linea)//','
+            grid(i)=0; id(i)=0
+            frac(i)=0.0; frac2(i)=0.0; frac3(i)=0.0
+            read(linea,*)grid(i),id(i),frac(i),frac2(i),frac3(i)
         end do
     else
         do i=1,size(id)
@@ -633,4 +647,48 @@ subroutine lee_file(archivo,grid,id,frac,frac2,frac3)
     end if
     close(iun)
 end subroutine
+!>	@brief Reads the next non-blank line of an open file as text.
+!>   @date  01/01/2027
+!>   @param iun unit of the open file
+!>   @param linea line read (blank if the end of the file is reached)
+subroutine siguiente_linea(iun,linea)
+    implicit none
+    integer, intent(in)::iun
+    character (len=*), intent(out)::linea
+    integer ios
+    do
+        read(iun,'(A)',iostat=ios) linea
+        if (ios.ne.0) then
+            linea=' '
+            exit
+        end if
+        if (len_trim(linea).gt.0) exit
+    end do
+end subroutine
+!>	@brief Tells whether a line is a data row: the first two fields
+!> (GRIDCODE and municipality ID) are integers.
+!>   @date  01/01/2027
+!>   @param linea line of text
+logical function es_dato(linea)
+    implicit none
+    character (len=*), intent(in)::linea
+    integer ios,g,m
+    read(linea,*,iostat=ios) g,m
+    es_dato=(ios.eq.0)
+end function
+!>	@brief Tells whether gri_pob.csv has a second header line
+!> (older zone files) instead of data after the first header.
+!>   @date  01/01/2027
+!>   @param archivo gri_pob file
+logical function pob_2a_cabecera(archivo)
+    implicit none
+    character (len=*), intent(in)::archivo
+    integer iun
+    character (len=1024):: linea
+    open(newunit=iun,file=archivo,status='OLD',action='read')
+    read(iun,'(A)') linea
+    call siguiente_linea(iun,linea)
+    close(iun)
+    pob_2a_cabecera=(len_trim(linea).gt.0).and..not.es_dato(linea)
+end function
 end program area_espacial
