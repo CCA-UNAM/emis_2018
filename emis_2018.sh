@@ -40,6 +40,9 @@ nyear=2018
 #   Si se desea un archivo de 24 hrs  nfile=1
 #              dos archivos de 12 hrs nfile=2
 nfile=1
+#
+#   Perfil del lunes en movil_temp (opcion apagada por omision)
+#export MOVIL_LUNES_DOMI=1  # corrige el perfil del lunes (ver CHANGELOG)
 
 #####  END OF USER MODIFICATIONS  #####
 # Normaliza mes y días a dos dígitos (05, 08...). 10# fuerza base decimal para

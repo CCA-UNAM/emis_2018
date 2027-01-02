@@ -51,6 +51,22 @@ En `t_puntal` solo cambian las celdas con huso 5.
   `agg_mod.F90` y `calculos` en `e_pm25_mod.F90`. Además `f_anual.F90` (Panual.exe) no compila con `-fopenmp`
   porque tiene directivas `!$omp section` y `!$omp end parallel ...` sin la directiva de apertura.
 
+### Agregado
+- **`Sources/movil_temp.F90`: opción `MOVIL_LUNES_DOMI` para el perfil del lunes (apagada por omisión).** En
+  `crea_perfil`, la condición `daytype.ge.2 .or. daytype.le.6` de la rama de las primeras horas del día de salida
+  (`m+l>hday`, horas locales 18 a 24 del día anterior) es siempre verdadera: el lunes recibía el perfil gridded de
+  domingo (`temporal_domi.nc`) y se sobrescribía con el de entre semana, de modo que `temporal_domi.nc` nunca se usaba.
+  Con la variable de entorno `MOVIL_LUNES_DOMI` cuyo primer carácter sea `1`, `T`, `t`, `S`, `s`, `Y` o `y`, el lunes usa
+  `temporal_domi.nc` en esas horas (el resultado es el del PR #13). Sin definir, vacía o con cualquier otro valor
+  (`0`, `F`, `N`, `no`...) no cambia ningún resultado: las salidas `TM*.csv` son idénticas byte a byte a las de antes.
+  El log de `Mtemporal.exe` imprime el estado de la opción.
+  Solo afecta a las celdas con perfil gridded (`temporal_*.nc`) y al tramo domingo 18:00 a 24:00 hora local (columnas 1
+  a 7 del lunes UTC; 1 a 6 con horario de verano); el resto del lunes y las celdas sin perfil gridded no cambian.
+  Con los domingos en `day_type` 6 (`crea_anio_csv`) todo el domingo usa el perfil de entre semana, por lo que al
+  activarla el domingo queda híbrido (perfil de entre semana hasta las 17:00 y de domingo por la noche); conviene
+  activarla con los domingos en 7 o después de evaluar la calidad del aire.
+  Uso: `export MOVIL_LUNES_DOMI=1` antes de correr `emis_2018.sh`. En `emis_2018.sh` hay una línea comentada.
+
 ## [4.1] - 30/12/2026
 
 ### Cambiado
