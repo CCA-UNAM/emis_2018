@@ -419,8 +419,17 @@ end subroutine area_spatial_reading
 !  \__\___|_| |_| |_| .__/___\__,_|_|___/\__|_|  |_|_.__/ \__,_|\__|_|\___/|_| |_|
 !                   |_| |_____|
 !>  @brief Computes the hourly emissions based on SCC temporal profiles from annual to hourly.
+!>
+!>  The inorganics, PM2.5 and VOC are computed in three concurrent OpenMP sections.
+!>  All of them read the monthly factor mes (already multiplied by fweek) and the
+!>  hourly profiles; each one writes its own array (emis, epm2, evoc) and its own
+!>  private indices. mes=mes*fweek is done before the sections open: until 01/01/2027
+!>  the first section did it while the PM2.5 and VOC sections were reading mes, so
+!>  with OpenMP TAPM2 and TAVOC changed from run to run (a section could read mes
+!>  before it was multiplied). The serial result is the one with mes*fweek in the
+!>  three sections, and it is not modified.
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version 3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 subroutine area_temp_distribution
@@ -432,11 +441,11 @@ subroutine area_temp_distribution
 !
 ! For inorganics
 !
+    mes=mes*fweek! weeks per month (before the sections: all of them read mes)
 !$omp parallel sections num_threads (3) private(k,ii,i,l,j)
 !$omp section
     print *,"   Temporal distribution for Inorganics"
     emis=0
-    mes=mes*fweek! weeks per month
     do k=1,nf-2
       print *,efile(k)
 	  do ii=1,size(idcel2)
@@ -510,8 +519,14 @@ print *,"   Temporal distribution for VOCs"!,size(idcel2)
 !  \__\___|_| |_| |_| .__/ \___/|_|  \__,_|_|___|___/\__\___/|_|  |_|_| |_|\__, |
 !                   |_|                    |_____|                         |___/
 !>  @brief Saves area emission with the temporal profile in hourly basis.
+!>
+!>  The three OpenMP sections write different files. The scratch variable suma is
+!>  private (before 01/01/2027 it was shared, so the test suma>0 of one section
+!>  could use the sum of another one and rows were written or lost at random).
+!>  The last file is closed inside its section: iun is private and it has no value
+!>  after the region.
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version 3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 subroutine area_temporal_storing
@@ -521,7 +536,7 @@ subroutine area_temporal_storing
   character(len=3):: cdia(7)
   data cdia/'MON','TUE','WND','THR','FRD','SAT','SUN'/
   print *,"Area Emissions Temporal distribution saving"
-!$omp parallel sections num_threads (3) private(k,i,l,j,iun)
+!$omp parallel sections num_threads (3) private(k,i,l,j,iun,suma)
 !$omp section
   do k=1,nf-2
    open(newunit=iun,file=casn(k),action='write')
@@ -570,8 +585,8 @@ subroutine area_temporal_storing
      if(suma.gt.0) write(iun,110)idcel2(i),iscc(j),(evoc(i,j,l),l=1,nh)
      end do
    end do
+   close(iun) ! inside the section: iun is private and undefined after the region
 !$omp end parallel sections
-	close(iun)
     print *,"*****  DONE Temporal Area *****"
 110 format(I7,",",A10,",",23(ES12.4,","),ES12.4)
     deallocate(idcel,id5,idcel2,idsm,emiA,emis,epm2,evoc)

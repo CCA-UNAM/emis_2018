@@ -712,19 +712,26 @@ end subroutine ubicar
 !  \___|_|  \___|\__,_|____| .__/ \___|_|  |_| |_|_|
 !                    |_____|_|
 !>  @brief Develops a 24 hour profile for CST with or witput daylight savingd day
+!>   @param status NetCDF functions return a non-zero status codes on error.
 !>
 !>  Gridded profile index (3rd index of t_prof_m): 1 week days (temporal_week.nc),
 !>  2 saturday (temporal_saba.nc) and 3 sunday (temporal_domi.nc).
 !>  The first m hours of the output day (branch m+l>hday) are the last hours of the
-!>  previous local day, so they use the profile of the previous day and diap:
-!>  monday uses sunday (3), tuesday to saturday use week days (1) and sunday uses
-!>  saturday (2). The remaining hours belong to the current day and use dia:
-!>  monday to saturday use week days (1) and sunday uses saturday (2).
-!>  Before 01/01/2027 the test of the week days was (daytype.ge.2 .or. daytype.le.6),
-!>  always true, so monday took profile 3 and then it was overwritten with profile 1
-!>  and temporal_domi.nc was never used. Now monday uses profile 3 only in the first
-!>  m hours. The result changes only on mondays.
-!>   @param status NetCDF functions return a non-zero status codes on error.
+!>  previous local day (local hours 18 to 24), so they use the profile of the previous day.
+!>
+!>  Environment variable MOVIL_LUNES_DOMI (optional, read once here): if its first
+!>  character is 1, T, t, S, s, Y or y, on monday (daytype=1) the first m hours use the
+!>  sunday profile (temporal_domi.nc, index 3). Any other value (unset, empty, 0, F, N, no, ...)
+!>  leaves the results unchanged: that is the default. The test (daytype.ge.2 .or. daytype.le.6)
+!>  is always true, so by default monday takes profile 1 and temporal_domi.nc is never used.
+!>  The state is printed in the log (MOVIL_LUNES_DOMI ... T or F).
+!>
+!>  Scope: only cells with a gridded profile (temporal_*.nc, tCST) and only the local
+!>  sunday 18:00-24:00 (columns 1 to m of the monday output); the rest of monday and
+!>  cells without gridded profile do not change. With sundays as day_type 6 (calibration
+!>  used for central Mexico, crea_anio_csv) the whole sunday uses profile 1, so turning
+!>  this on makes sunday a hybrid (week days profile until 17:00, sunday profile at night):
+!>  activate it only with sundays as day_type 7 or after evaluating air quality.
 !>   @author  Jose Agustin Garcia Reynoso
 !>   @date  01/01/2027
 !>   @version  3.0
@@ -734,7 +741,17 @@ implicit none
 integer :: i,l,m
 integer :: is,it
 integer :: id(nf)
+logical :: lunes_domi   !< .true. : monday uses temporal_domi.nc in the first m hours
+character(len=8) :: cenv
+integer :: lenv
 allocate(tCST(size(idcg),nf, nscc(1) ,hday))
+!
+! Optional correction of the monday profile. Off by default (same results as before).
+! On only if the first character of MOVIL_LUNES_DOMI is 1, T, t, S, s, Y or y.
+lunes_domi=.false.
+call get_environment_variable('MOVIL_LUNES_DOMI',cenv,lenv)
+if(lenv.gt.0) lunes_domi=(scan(cenv(1:1),'1TtSsYy').gt.0)
+write(6,'(7x,"MOVIL_LUNES_DOMI (monday sunday-profile in first hours): ",L1)') lunes_domi
 !
 id =(/1,2,2,2,5,1,1,1,2,2,3/)
 ! 1  2   3   4   5  6   7   8   9     10  11
@@ -748,11 +765,12 @@ do i=1,size(idcg)
     do l=1,hday
       if(m+l.gt.hday) then
         if(daytype.eq.1) tCST(i,is,it,m+l-hday)=t_prof_m(idx(i),idy(i),3,id(is),mscc(it),l)*diap(it,is)
-        if(daytype.ge.2 .and. daytype.le.6) & !martes a sabado
+        if((daytype.ge.2 .and. daytype.le.6) .or. .not.lunes_domi) & !martes a sabado (si lunes_domi)
         tCST(i,is,it,m+l-hday)=t_prof_m(idx(i),idy(i),1,id(is),mscc(it),l)*diap(it,is)
         if(daytype.eq.7) tCST(i,is,it,m+l-hday)=t_prof_m(idx(i),idy(i),2,id(is),mscc(1),l)*diap(it,is)
         else
-        if(daytype.ge.1 .and. daytype.le.6) &!lunes a sabado, horas del dia en curso
+        if(daytype.eq.1) tCST(i,is,it,m+l)=t_prof_m(idx(i),idy(i),3,id(is),mscc(it),l)*dia(it,is)
+        if(daytype.ge.2 .or. daytype.le.6) &!martes a sabado
         tCST(i,is,it,m+l)=t_prof_m(idx(i),idy(i),1,id(is),mscc(it),l)*dia(it,is)
         if(daytype.eq.7) tCST(i,is,it,m+l)=t_prof_m(idx(i),idy(i),2,id(is),mscc(1),l)*dia(it,is)
       end if
@@ -794,8 +812,14 @@ end subroutine map_scc
 !  \__\___|_|_|_| .__/\___/_| \__,_|_|_/__/\__\___/_| |_|_||_\__, |
 !               |_|                 |___|                    |___/
 !>  @brief Saves mobile emission with the temporal profile in hourly basis.
+!>
+!>  The three OpenMP sections write different files. The scratch variables suma, j
+!>  and k are private in each section. Until 01/01/2027 they were shared: suma was
+!>  overwritten by the other sections (rows written or lost at random), and k
+!>  (loop index of the inorganics section) was reset by the sections of PM2.5 and
+!>  VOC (k=nf-1, k=nf).
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 subroutine mobile_temporal_storing
@@ -807,7 +831,7 @@ subroutine mobile_temporal_storing
   real suma
   character(len=3):: cdia(7)
   data cdia/'MON','TUE','WND','THR','FRD','SAT','SUN'/
-!$omp parallel sections num_threads (3) private(iun,i,l)
+!$omp parallel sections num_threads (3) private(iun,i,j,k,l,suma)
 !$omp section
   do k=1,nf-2
     write(6,170) casn(k),efile(k)

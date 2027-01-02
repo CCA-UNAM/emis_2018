@@ -410,6 +410,19 @@ Se selecciona el día inicial  __dia__ y final __dia2__. Se selecciona el año e
   1. Si para el periodo es durante el horario de verano y no se desea que se realice el cambio de horario se cambia la variable `lsummer` de `.true.` a `.false.` en el scrip `functions.sh`  en donde aparece linea 53.
   2. Se ejecuta el script bash emis\_2018.sh
   3. Los resultados se encuetran en el directorio `inventario/[area]`
+
+### Opciones por variable de entorno
+
+  * `MOVIL_LUNES_DOMI` (fuentes móviles, `Mtemporal.exe`). Por omisión no cambia ningún resultado. Si su primer carácter
+    es `1`, `T`, `t`, `S`, `s`, `Y` o `y`, el lunes usa el perfil gridded de domingo (`temporal_domi.nc`) en las primeras
+    horas del día de salida (horas locales 18 a 24 del domingo, columnas 1 a 7 de la salida del lunes, solo en las
+    celdas con perfil gridded). Cualquier otro valor (sin definir, vacío, `0`, `F`, `N`, `no`...) deja la opción apagada.
+    El log de `Mtemporal.exe` imprime `MOVIL_LUNES_DOMI ... T` o `F`.
+    Con los domingos en `day_type` 6 el domingo queda híbrido (perfil de entre semana hasta las 17:00 y de domingo por
+    la noche); se recomienda activarla solo con los domingos en 7 o después de evaluar la calidad del aire.
+
+         export MOVIL_LUNES_DOMI=1
+         ./emis_2018.sh
 <a name="anexo1"></a>
 
 ## Tamaño de salidas

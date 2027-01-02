@@ -416,7 +416,7 @@ end subroutine point_emis_reading
 !                   |_| |_____|
 !>  @brief Distributes point emissions from anual to hourly fluxes
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 subroutine point_temp_distribution
@@ -431,6 +431,7 @@ subroutine point_temp_distribution
       do kk=1,nsp
       !print *,'k=',kk
         do l=1,nh
+    if(mcst(ict(i),jct(i)).eq.5 )emis(i,kk,l)=e_mis(i,kk)*mes(i)*hEST(i,l)
     if(mcst(ict(i),jct(i)).eq.6 )emis(i,kk,l)=e_mis(i,kk)*mes(i)*hCST(i,l) ! Mg to kg
     if(mcst(ict(i),jct(i)).eq.7 )emis(i,kk,l)=e_mis(i,kk)*mes(i)*hMST(i,l)
     if(mcst(ict(i),jct(i)).eq.8 )emis(i,kk,l)=e_mis(i,kk)*mes(i)*hPST(i,l)
