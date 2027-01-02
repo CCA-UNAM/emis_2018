@@ -2,7 +2,7 @@
 
 ## [Sin publicar]
 
-Correcciones en la rama `fix/area-espacial-lectura`; no forman parte de la versión 4.1 publicada. Sin fusionar.
+Cambios posteriores a la versión 4.1 publicada. Las correcciones de `Sources/area_espacial.F90` y `Sources/t_puntal.F90` se fusionaron con el PR #14; las de OpenMP en `Sources/atemporal.F90` y `Sources/movil_temp.F90` están en el PR de la rama `fix/openmp-carreras`.
 
 ### Corregido
 - **`Sources/area_espacial.F90`: número de municipios del inventario.** `nm=2458` era fijo, pero siete de los diez
@@ -30,6 +30,26 @@ Correcciones en la rama `fix/area-espacial-lectura`; no forman parte de la versi
 32058) y el primer GRIDCODE de cada `gri_pob.csv` de una sola cabecera. En la prueba de regresión de `colima` (referencia
 hecha con 4.1) cambia una celda (j=0, i=97, municipio 16014) y la referencia debe regenerarse. `monterrey3` no cambia.
 En `t_puntal` solo cambian las celdas con huso 5.
+
+- **Carreras de datos de OpenMP en `Sources/atemporal.F90` y `Sources/movil_temp.F90`.** Solo afectaban a las
+  compilaciones con `./configure --enable-parallel` (`-fopenmp`); en la compilación serial no hay carrera. Con OpenMP
+  la misma corrida podía dar salidas distintas. El resultado serial, que es el que queda, no cambia.
+  - `area_temp_distribution` (`atemporal.F90`): la primera sección multiplicaba `mes` por `fweek` mientras las
+    secciones de PM2.5 y VOC leían `mes`. Ahora `mes=mes*fweek` se hace antes de abrir las secciones. Afectaba a
+    `TAPM2_2018.csv` y `TAVOC_2018.csv` (las secciones de PM2.5 y VOC podían usar `mes` sin multiplicar).
+  - `area_temporal_storing` (`atemporal.F90`): `suma` era compartida entre las tres secciones; ahora es privada. El
+    último archivo se cierra dentro de su sección (`iun` es privado y no tiene valor al salir de la región).
+  - `mobile_temporal_storing` (`movil_temp.F90`): `suma`, `j` y `k` eran compartidas entre las tres secciones
+    (las secciones de PM2.5 y VOC reasignaban `k` mientras la primera recorría sus contaminantes); ahora son
+    privadas. Se pueden escribir o perder filas de `TM*.csv` según la corrida.
+  El orden de las operaciones de punto flotante no cambia. Sin cambio en la compilación serial ni donde la
+  carrera no ocurría.
+
+### Pendiente (no se corrige en este cambio)
+- Con `--enable-parallel` la cadena completa sigue sin ser idéntica a la serial por otras regiones OpenMP:
+  `lee_emis` en `g_emis2.F90` (tres secciones acumulan en `eft`; `rdum` compartida), `voc_agregation` en
+  `agg_mod.F90` y `calculos` en `e_pm25_mod.F90`. Además `f_anual.F90` (Panual.exe) no compila con `-fopenmp`
+  porque tiene directivas `!$omp section` y `!$omp end parallel ...` sin la directiva de apertura.
 
 ## [4.1] - 30/12/2026
 
