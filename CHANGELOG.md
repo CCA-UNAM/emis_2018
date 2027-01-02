@@ -1,5 +1,36 @@
 # Registro de cambios
 
+## [Sin publicar]
+
+Correcciones en la rama `fix/area-espacial-lectura`; no forman parte de la versión 4.1 publicada. Sin fusionar.
+
+### Corregido
+- **`Sources/area_espacial.F90`: número de municipios del inventario.** `nm=2458` era fijo, pero siete de los diez
+  archivos de `emis/area` (`INH3`, `INOx`, `ISO2`, `IVOC`, `ICO_`, `IPM10`, `IPM25`) tienen 2 463 municipios y tres
+  (`ICO2`, `IBC_`, `imet_`) tienen 2 458. Ahora se cuentan las filas de cada archivo (`nmk(k)`, función `cuenta_mun`),
+  `iem` y `emiss` se reservan con el máximo y cada fila se lee como texto con una coma final. Con la lectura anterior
+  la fila con el último campo vacío (07120 a 07124) consumía la línea siguiente: 07121, 07123, 08001, 32057 y 32058 no se
+  leían, y 07120, 07122 y 07124 recibían valores de otras filas (7, 7 y 8 Mg espurios). Los tres archivos de 2 458
+  filas se leen igual que antes.
+- **`Sources/area_espacial.F90`: primera fila de `gri_pob.csv`.** `lee_file` saltaba siempre una línea después de la
+  cabecera y `nl=cuenta_linea-1` suponía dos líneas de cabecera. Con una sola cabecera (`centro`, `colima`, `mexico`,
+  `bajio`, `ecaim`, `ecaim3`, `queretaro`, `guadalajara`, `monterrey`, `cdjuarez`, `tijuana`, `mexicali` y los archivos
+  de la fase 3) se perdía la primera fila de datos. Ahora la segunda línea se lee como texto y se trata como dato si sus dos
+  primeros campos son enteros (GRIDCODE y municipio) o como segunda cabecera si no (`bajio3`, `ecacor`, `jalisco`,
+  `mexico9`, `monterrey3`, `nuevoleon`). Los otros archivos leídos por `lee_file` (`bosque`, `agricola`, `aeropuerto`,
+  `centrales`, `puertos`, `ffcc`, `gri_ter`, `gri_pav`) tienen una sola cabecera en todos los dominios del repositorio y no se ven afectados.
+- **`gri_pob.csv` con campos vacíos.** Las filas de `gri_pob` se leen como texto con una coma final y los campos vacíos
+  (p. ej. `Furb` en `,,`) quedan en 0. Antes `fp1`, `fp2` o `fp3` quedaban sin asignar; también quedan en 0 `GRIDCODE` y
+  municipio de una fila sin esos campos (p. ej. la línea final `,,,,,18354083,...` de `queretaro/gri_pob.csv`).
+- **`Sources/t_puntal.F90`: huso 5.** `point_temp_distribution` solo asignaba `emis` para los husos 6, 7 y 8; las celdas
+  con huso 5 (Quintana Roo) quedaban sin inicializar. Se agrega el caso 5 con el perfil `hEST`, que ya se construía.
+  Los husos 6, 7 y 8 no cambian.
+
+**Cambia la salida.** En `area_espacial` cambian los municipios que antes se leían mal (07120 a 07124, 08001, 32057,
+32058) y el primer GRIDCODE de cada `gri_pob.csv` de una sola cabecera. En la prueba de regresión de `colima` (referencia
+hecha con 4.1) cambia una celda (j=0, i=97, municipio 16014) y la referencia debe regenerarse. `monterrey3` no cambia.
+En `t_puntal` solo cambian las celdas con huso 5.
+
 ## [4.1] - 30/12/2026
 
 ### Cambiado

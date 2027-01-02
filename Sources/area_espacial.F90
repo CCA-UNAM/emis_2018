@@ -3,11 +3,12 @@
 !
 !> @brief For area_espacial.F90 program. Area emissions spatial distribution
 !>
-!> Currently uses 59 categories and considers 2,458 municipalities in Mexico
+!> Currently uses 59 categories. The number of municipalities is read from
+!> each inventory file (2,463 rows in most files; 2,458 in IBC, ICO2 and imet)
 !>
 !> GRIDCODE is based on a grid covering the hole country in 1x1 km or 3x3 km or 9x9 km grid cels
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 !	Created by Agustin on 14/08/12.
@@ -20,8 +21,9 @@ module area_spatial_mod
 !> Number of lines in surrogate file
     integer nl     ; !>  State ID
     integer edo    ; !>  Municpaity ID in the state
-    integer mun;     !>  Number of municipalities
-    integer, parameter  :: nm=2458;   !> Number of pollutant files
+    integer mun;     !>  Maximum number of municipalities among inventory files
+    integer :: nm;      !>  Number of municipalities in each inventory file
+    !> Number of pollutant files
     integer, parameter  :: nf=10  ;   !> Number of emissions categories for SCC
     integer, parameter  :: nnscc=59;  !> GRIDCODE ID for agriculture land use data
     integer,allocatable :: gria(:) ;  !> Agriculture municipality ID
@@ -43,7 +45,7 @@ module area_spatial_mod
     integer,allocatable :: griv(:) ;  !> Streets municipality ID
     integer,allocatable :: idv(:)  ;  !> Number of emissions categories per pollutant file
     integer,dimension(nf) :: nscc  ;  !> State ID + Municpaity ID
-    integer,dimension (nf,nm):: iem;  !> Agriculture area fraction in grid
+    integer,allocatable :: iem(:,:);  !> Agriculture area fraction in grid
     real,allocatable :: fa(:) ;  !> Vegetation area fraction in grid
     real,allocatable :: fb(:) ;  !> Airport area fraction in grid
     real,allocatable :: fe(:) ;  !> Bus terminals fraction in grid
@@ -69,7 +71,9 @@ module area_spatial_mod
     real,allocatable :: eter(:,:,:);    !> Emissions from streets sources array
     real,allocatable :: evia(:,:,:)
 !> Emissions array per municipality, SCC and pollutant
-    real,dimension(nm,nnscc,nf):: emiss
+    real,allocatable :: emiss(:,:,:)
+!> Number of municipality rows in each inventory file
+    integer,dimension(nf) :: nmk
 !> SCC codes array per polluntan and source
     character(len=10),dimension(nf,nnscc) ::scc; !>  National emission file name, array per pollutant
     character(len=14),dimension(nf) :: efile;    !>   Output emission file name
@@ -114,7 +118,7 @@ contains
 !> land cover, roads, trains, airports, seaports and
 !> buses terminals to spatially allocate area emissions.
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 !   __ _ _ __ ___  __ _
@@ -130,11 +134,14 @@ subroutine area_emiss_reading
 implicit none
     integer i,j,k,iun
     character(len=38):: cdum,fname
+    character(len=2048):: linea
     cdum=trim(zona)//"/"
 !$omp parallel sections num_threads (4) private(fname,nl)
 !$omp section
     fname=trim(cdum)//'gri_pob.csv'
-    nl=cuenta_linea(fname)-1
+!   gri_pob.csv puede tener una o dos lineas de cabecera (ver lee_file)
+    nl=cuenta_linea(fname)
+    if (pob_2a_cabecera(fname)) nl=nl-1
     allocate(grip(nl),idp(nl),fp1(nl),fp2(nl),fp3(nl))
     call lee_file(fname,grip,idp,fp1,fp2,fp3)
 !$omp section
@@ -174,15 +181,30 @@ implicit none
       call lee_file(fname, griv,idv,fv)
 !$omp end parallel sections
     do k=1,nf
+        nmk(k)=cuenta_mun('emis/area/'//efile(k))
+        print *,zona,"  ",efile(k)," municipios: ",nmk(k)
+    end do
+    nm=maxval(nmk)
+    allocate(iem(nf,nm),emiss(nm,nnscc,nf))
+    iem=0
+    emiss=0.0
+    do k=1,nf
         open (newunit=iun,file='emis/area/'//efile(k),status='OLD',action='read')
         read (iun,'(A)') cdum
         read (iun,'(A)') cdum
-        print *,zona,"  ",efile(k)
         read (iun,*) nscc(k),cdum,(scc(k,i),i=1,nscc(k))
         print '(5(A10,x))',(scc(k,i),i=1,nscc(k))
         print *,k,nscc(k)
-        do i=1,nm
-          read(iun,*) edo,mun,iem(k,i),(emiss(i,j,k),j=1,nscc(k))
+        do i=1,nmk(k)
+!         Se lee la fila como texto y se le agrega una coma: si el ultimo
+!         campo esta vacio (p. ej. "...,0,") la lectura con formato libre
+!         seguiria en la linea siguiente y se tragaria el municipio que sigue.
+          do
+            read(iun,'(A)') linea
+            if (len_trim(linea).gt.0) exit   ! igual que cuenta_mun: se omiten lineas en blanco
+          end do
+          linea=trim(linea)//','
+          read(linea,*) edo,mun,iem(k,i),(emiss(i,j,k),j=1,nscc(k))
         end do ! i
         close(iun)
     end do! k
@@ -191,7 +213,7 @@ end subroutine area_emiss_reading
 !> land cover, roads, trains, airports, seaports and
 !> buses terminals to distribute area emissions.
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 !   __ _ _ __ ___  __ _
@@ -230,7 +252,7 @@ subroutine area_spatial_locating
 !$omp section
     print *,"     Agricola  ", efile(k)
     agricola: do j=1,size(fa) ! grid
-    inven: do i=1,nm          ! municipality
+    inven: do i=1,nmk(k)          ! municipality
         if(ida(j).eq.iem(k,i)) then
            do l=1,nscc(k)     ! SCC
     if(scc(k,l).eq.'2801500100') eagr(j,k,l)=emiss(i,l,k)*fa(j)*1e6  ! Qmas_agricolas
@@ -250,7 +272,7 @@ subroutine area_spatial_locating
 !$omp section
     print *,"     Bosque"
     Bosque: do j=1,size(fb) ! grid
-    invenb: do i=1,nm       ! municipality
+    invenb: do i=1,nmk(k)       ! municipality
         if(idb(j).eq.iem(k,i)) then
             do l=1,nscc(k)      ! SCC
     if(scc(k,l).eq.'2810001000') ebos(j,k,l)=emiss(i,l,k)*fb(j)*1e6 ! conversion de Mg to g.
@@ -264,7 +286,7 @@ subroutine area_spatial_locating
 !   Aeropuertos
     print *,"     Aeropuertos"
    aerop: do j=1,size(fe) !grid
-    invee: do i=1,nm          ! municipality
+    invee: do i=1,nmk(k)          ! municipality
        if(ide(j).eq.iem(k,i)) then
            do l=1,nscc(k)
             if(scc(k,l).eq.'2275000000') eaer(j,k,l)=emiss(i,l,k)*fe(j)*1e6 !Aviacion
@@ -277,7 +299,7 @@ subroutine area_spatial_locating
 !   C Caminoneras
     print *,"     Central Caminoneras"
     ccam: do j=1,size(fu) !grid
-        invcc: do i=1,nm          ! municipality
+        invcc: do i=1,nmk(k)          ! municipality
         if(idu(j).eq.iem(k,i)) then
             do l=1,nscc(k)
                 if(scc(k,l).eq.'2230070310') ecen(j,k,l)=emiss(i,l,k)*fu(j)*1e6 !Terminal Buses
@@ -290,7 +312,7 @@ subroutine area_spatial_locating
 !   Puertos Maritimos
     print *,"     Puertos Maritimos"
     pmar: do j=1,size(fm) !grid
-        invpm: do i=1,nm          ! municipality
+        invpm: do i=1,nmk(k)          ! municipality
         if(idm(j).eq.iem(k,i)) then
             do l=1,nscc(k)
                 if(scc(k,l).eq.'2280000000') epue(j,k,l)=emiss(i,l,k)*fm(j)*1e6 !Embarcaciones marinas
@@ -303,7 +325,7 @@ subroutine area_spatial_locating
 !   Puertos Maritimos
     print *,"     Ferrocarriles"
     pffc: do j=1,size(ft) !grid
-        invfcc: do i=1,nm          ! municipality
+        invfcc: do i=1,nmk(k)          ! municipality
         if(idt(j).eq.iem(k,i)) then
         do l=1,nscc(k)
             if(scc(k,l).eq.'2285000000') etre(j,k,l)=emiss(i,l,k)*ft(j)*1e6 !Locomotoras de arrastre
@@ -315,7 +337,7 @@ subroutine area_spatial_locating
     end do pffc
     print *,"     Terraceria"
     Terrac: do j=1,size(fr) ! grid
-    invenr: do i=1,nm       ! municipality
+    invenr: do i=1,nmk(k)       ! municipality
         if(idr(j).eq.iem(k,i)) then
         do l=1,nscc(k)      ! SCC
    !         if(scc(k,l).eq.'2296000000') eter(j,k,l)=emiss(i,l,k)*fr(j)*1e6  ! Caminos Terra
@@ -326,7 +348,7 @@ subroutine area_spatial_locating
     end do Terrac
     print *,"     Vialidades"
     Vialid: do j=1,size(fv) ! grid
-    invenv: do i=1,nm       ! municipality
+    invenv: do i=1,nmk(k)       ! municipality
         if(idv(j).eq.iem(k,i)) then
         do l=1,nscc(k)      ! SCC
             if(scc(k,l).eq.'2461020000') evia(j,k,l)=emiss(i,l,k)*fv(j)*1e6  ! Asfaltado
@@ -339,7 +361,7 @@ subroutine area_spatial_locating
 !$omp section
         print *,"     Poblacion"
     poblacion: do j=1,size(grip)! grid
-    invenp: do i=1,nm       ! municipality
+    invenp: do i=1,nmk(k)       ! municipality
         if(idp(j).eq.iem(k,i)) then
 !dir$ loop count min(16)
             do l=1,nscc(k)
@@ -402,7 +424,7 @@ subroutine area_spatial_locating
 end subroutine area_spatial_locating
 !>	@brief Stores pollutan emissions, columns contains SCC and rows GRIDID.
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 !   __ _ _ __ ___  __ _
@@ -523,6 +545,7 @@ subroutine area_spatial_storing
     deallocate (grit,idt,ft,etre)
     deallocate (grir,idr,fr,eter)
     deallocate (griv,idv,fv,evia)
+    deallocate (iem,emiss)
 end subroutine area_spatial_storing
 !>	@brief Counts the number of lines per surrogate file.
 !>   @author  Jose Agustin Garcia Reynoso
@@ -552,9 +575,30 @@ integer function cuenta_linea(archivo)
     100 print *,' Numero de lineas',cuenta_linea
   close(iun)
 end function
+!>	@brief Counts the municipality rows of an emission inventory file
+!>   (the file has three header lines; blank lines are ignored).
+!>   @date  01/01/2027
+!> @param archivo inventory file
+integer function cuenta_mun(archivo)
+  implicit none
+  integer iun,ios
+  character (len=*), intent(in)::archivo
+  character (len=256) ::cdum
+  open(newunit=iun,file=archivo,status='OLD',action='read')
+    read (iun,'(A)') cdum
+    read (iun,'(A)') cdum
+    read (iun,'(A)') cdum
+    cuenta_mun=0
+    do
+      read(iun,'(A)',iostat=ios) cdum
+      if (ios.ne.0) exit
+      if (len_trim(cdum).gt.0) cuenta_mun=cuenta_mun+1
+    end do
+  close(iun)
+end function
 !>	@brief Reads area fraction data from the surrogate file.
 !>   @author  Jose Agustin Garcia Reynoso
-!>   @date  04/26/2021
+!>   @date  01/01/2027
 !>   @version  3.0
 !>   @copyright Universidad Nacional Autonoma de Mexico 2020
 !>   @param archivo file to be read
@@ -571,18 +615,30 @@ end function
 !            |_____|
 subroutine lee_file(archivo,grid,id,frac,frac2,frac3)
     implicit none
-    integer i,nl,iun
+    integer i,iun
     integer, dimension(:), intent(inout)::grid,id
     real,dimension(:), intent(inout)::frac
     real,dimension(:), optional,intent(inout)::frac2,frac3
     character (len=*), intent(in)::archivo
     character (len=18):: cdum
+    character (len=1024):: linea
     open(newunit=iun,file=archivo,status='OLD',action='read')
     read (iun,*) cdum
     if (present(frac2).and.present(frac3))then
-        read (iun,*) cdum
+!       La segunda linea puede ser otra cabecera (archivos de zonas viejas) o ya
+!       un dato. Si es un dato no se descarta. Las filas se leen como texto y se
+!       les agrega una coma: un campo vacio (p. ej. Furb en ",,") queda en 0 y
+!       una fila corta no consume la linea siguiente.
+        if (size(id).gt.0) then
+            call siguiente_linea(iun,linea)
+            if (.not.es_dato(linea)) call siguiente_linea(iun,linea)
+        end if
         do i=1,size(id)
-            read(iun,*)grid(i),id(i),frac(i),frac2(i),frac3(i)
+            if (i.gt.1) call siguiente_linea(iun,linea)
+            linea=trim(linea)//','
+            grid(i)=0; id(i)=0
+            frac(i)=0.0; frac2(i)=0.0; frac3(i)=0.0
+            read(linea,*)grid(i),id(i),frac(i),frac2(i),frac3(i)
         end do
     else
         do i=1,size(id)
@@ -591,4 +647,48 @@ subroutine lee_file(archivo,grid,id,frac,frac2,frac3)
     end if
     close(iun)
 end subroutine
+!>	@brief Reads the next non-blank line of an open file as text.
+!>   @date  01/01/2027
+!>   @param iun unit of the open file
+!>   @param linea line read (blank if the end of the file is reached)
+subroutine siguiente_linea(iun,linea)
+    implicit none
+    integer, intent(in)::iun
+    character (len=*), intent(out)::linea
+    integer ios
+    do
+        read(iun,'(A)',iostat=ios) linea
+        if (ios.ne.0) then
+            linea=' '
+            exit
+        end if
+        if (len_trim(linea).gt.0) exit
+    end do
+end subroutine
+!>	@brief Tells whether a line is a data row: the first two fields
+!> (GRIDCODE and municipality ID) are integers.
+!>   @date  01/01/2027
+!>   @param linea line of text
+logical function es_dato(linea)
+    implicit none
+    character (len=*), intent(in)::linea
+    integer ios,g,m
+    read(linea,*,iostat=ios) g,m
+    es_dato=(ios.eq.0)
+end function
+!>	@brief Tells whether gri_pob.csv has a second header line
+!> (older zone files) instead of data after the first header.
+!>   @date  01/01/2027
+!>   @param archivo gri_pob file
+logical function pob_2a_cabecera(archivo)
+    implicit none
+    character (len=*), intent(in)::archivo
+    integer iun
+    character (len=1024):: linea
+    open(newunit=iun,file=archivo,status='OLD',action='read')
+    read(iun,'(A)') linea
+    call siguiente_linea(iun,linea)
+    close(iun)
+    pob_2a_cabecera=(len_trim(linea).gt.0).and..not.es_dato(linea)
+end function
 end program area_espacial
